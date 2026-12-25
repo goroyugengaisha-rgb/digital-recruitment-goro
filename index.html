@@ -74,6 +74,15 @@ textarea.fi{height:auto;padding:8px 10px;min-height:70px}
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:80;padding:16px}
 .dlg>div{background:var(--surface);border-radius:14px;padding:18px;max-width:520px;width:100%;max-height:90vh;overflow:auto}
 .ftr{position:sticky;bottom:0;background:var(--surface);padding:12px 0 4px;margin-top:16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+.gcols{display:grid;gap:12px;grid-template-columns:1fr 1fr;align-items:start;margin-top:10px}
+.gcol .card{margin-bottom:8px}.gcol.gx{grid-column:1/-1}
+.flt .full{grid-column:1/-1}.gh{font-weight:800;font-size:15px;margin:0 2px 6px}.gh span[aria-hidden]{font-size:20px;line-height:1;vertical-align:-2px;color:var(--accent)}.gh .gn{color:var(--muted);font-weight:700}
+.qp{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.qph{font-size:15px;margin-bottom:2px}
+.cbtn{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.hist{margin-top:10px;display:grid;gap:8px}.hi{padding:8px 10px;border-radius:10px;background:var(--surface2)}
+.sw{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1.5px solid var(--line);border-radius:999px;background:var(--surface);color:inherit;font:inherit;cursor:pointer}
+.sw i{width:14px;height:14px;border-radius:50%;display:inline-block}.sw[aria-pressed=true]{border-color:var(--accent);font-weight:700}
+@media (max-width:640px){.gcols{gap:6px}.gcols .card{padding:9px}.gcols .nm{font-size:14px}.gcols .muted{font-size:12px}.gcols .chip{font-size:10px;padding:1px 6px;margin:1px 3px 1px 0}.gcols .cbtn .btn{padding:7px 4px;font-size:12px;flex:1 1 0;white-space:nowrap}.gh{font-size:13px}}
 @media (max-width:640px){.kv{grid-template-columns:1fr}.grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -116,8 +125,8 @@ var NAT={br:["Brasil","ブラジル"],jp:["Japão","日本"],pe:["Peru","ペル�
 var GN={m:["Masculino","男性"],f:["Feminino","女性"],o:["Outro","その他"]};
 var CE={fk:["Empilhadeira","フォークリフト"],kr:["Kuren / guindaste","クレーン"],ch:["Caminhão médio (chūgata)","中型免許"],og:["Caminhão grande (ōgata)","大型免許"],sd:["Solda","溶接"],ot:["Outra","その他"]};
 var APS={w:"WhatsApp",l:"LINE",m:"Messenger",o:t("Outros","その他")};
-var ST={n:["Novo","新規"],c:["Contatado","連絡済み"],i:["Entrevista marcada","面接予定"],a:["Compareceu","面接済み"],h:["Contratado","採用"],x:["Não veio","不参加"]};
-var STC={n:"",c:"",i:"warn",a:"ok",h:"ok",x:"bad"};
+var ST={n:["Novo","新規"],c:["Contatado","連絡済み"],i:["Entrevista marcada","面接予定"],a:["Compareceu","面接済み"],h:["Contratado","採用"],x:["Não veio","不参加"],ar:["Arquivado","保管"]};
+var STC={n:"",c:"",i:"warn",a:"ok",h:"ok",x:"bad",ar:"mut"};
 var WY={y:["Sim","はい"],n:["Não","いいえ"],u:["Seguro-desemprego","失業保険"]};
 var YN={y:["Sim","はい"],n:["Não","いいえ"]};
 var RC={a:["Aceitou","承諾"],p:["Achou pouco","安いと言われた"],t:["Vai pensar","検討中"],n:["Não aceitou","不承諾"]};
@@ -129,7 +138,7 @@ var lab=function(T,k){return T[k]?T[k][JA?1:0]:""};
 function opts(T,sel,blank){return (blank!==undefined?'<option value="">'+esc(blank)+'</option>':'')+Object.keys(T).map(function(k){return '<option value="'+k+'"'+(sel===k?' selected':'')+'>'+esc(lab(T,k))+'</option>'}).join("")}
 
 /* ---------- estado ---------- */
-var S={recs:[],ver:{},plog:[],tab:"cand",view:{k:"list"},f:{q:"",amin:"",amax:"",gn:"",nat:"",ce:"",ct:"",wk:"",car:"",apt:"",st:"act",zr:""},rev:{},sync:"",loaded:false,err:""};
+var S={recs:[],ver:{},plog:[],tab:"cand",view:{k:"list"},f:{q:"",age:"",nat:"",ce:"",car:"",apt:"",sh:""},qp:null,rev:{},sync:"",loaded:false,err:""};
 var Q=Promise.resolve();
 var norm=function(s){return String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().split(" ").sort().join(" ")};
 var digits=function(s){return String(s||"").replace(/\D/g,"")};
@@ -215,29 +224,44 @@ function dupsOf(r,ix){
   return Object.keys(out).map(function(k){return out[k]});
 }
 var visible=function(r){return !r.mg};
+
+/* ---------- contato e arquivo ---------- */
+var ARQ={stop:["Não procura mais","もう探していない"],job:["Já está trabalhando","就労中"],val:["Não aceitou o valor","時給が合わない"],doc:["Sem visto ou documentos","在留資格・書類"],nor:["Sem retorno","連絡がつかない"],oth:["Outro motivo","その他"]};
+var LGK={ok:["Atendeu","応答あり"],no:["Não atendeu","不在"],arq:["Arquivado","保管"],re:["Reativado","再開"]};
+function dstr(ts){return new Date(ts+9*36e5).toISOString().slice(0,10)}
+function addLog(r,k,note,x){
+  var e={t:Date.now(),by:CFG.who,k:k};if(note)e.n=note;if(x)e.x=x;
+  r.lg=(r.lg||[]).concat(e);
+  if(k==="ok"||k==="no"){r.lc=e.t;r.lb=CFG.who}
+  if(k==="arq"){r.st="ar";r.ad=today();r.arq=x||"oth"}
+  if(k==="re"){r.st="n";delete r.ad;delete r.arq}
+  return r;
+}
 /* ---------- listas e filtros ---------- */
 var nlow=function(s){return String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase()};
+var AGEB=[["0-25","Até 25 anos","25歳まで"],["26-30","26 a 30 anos","26〜30歳"],["31-35","31 a 35 anos","31〜35歳"],["36-40","36 a 40 anos","36〜40歳"],["41-45","41 a 45 anos","41〜45歳"],["46-50","46 a 50 anos","46〜50歳"],["51-55","51 a 55 anos","51〜55歳"],["56-999","56 anos ou mais","56歳以上"]];
 function filtered(){
-  var f=S.f,q=nlow(f.q),amin=+f.amin||0,amax=+f.amax||999;
+  var f=S.f,q=nlow(f.q),ab=f.age?f.age.split("-"):null;
   return S.recs.filter(function(r){
     if(r.mg||r.an)return false;
-    if(f.st==="act"){if(r.st==="h")return false}else if(f.st!=="all"&&r.st!==f.st)return false;
+    var s=r.st==="ar"?"ar":(r.st==="h"?"h":"");
+    if((f.sh||"")!==s)return false;
     if(q&&nlow(r.nm+" "+r.ct+" "+r.pv).indexOf(q)<0)return false;
-    if((f.amin||f.amax)&&(!r.ag||r.ag<amin||r.ag>amax))return false;
-    if(f.gn&&r.gn!==f.gn)return false;if(f.nat&&r.nat!==f.nat)return false;
+    if(ab&&(!r.ag||r.ag<+ab[0]||r.ag>+ab[1]))return false;
+    if(f.nat&&r.nat!==f.nat)return false;
     if(f.ce&&(r.ce||[]).indexOf(f.ce)<0)return false;
-    if(f.ct&&nlow(r.ct+" "+r.pv).indexOf(nlow(f.ct))<0)return false;
-    if(f.wk&&r.wk!==f.wk)return false;if(f.car&&r.car!==f.car)return false;if(f.apt&&r.apt!==f.apt)return false;
-    if(f.zr&&!r.zf)return false;
+    if(f.car&&r.car!==f.car)return false;if(f.apt&&r.apt!==f.apt)return false;
     return true;
   }).sort(function(a,b){return String(b.cr||"").localeCompare(String(a.cr||""))});
 }
 function chips(r,ix){
-  var h='<span class="chip '+(STC[r.st]||"")+'">'+esc(lab(ST,r.st||"n"))+(r.st==="h"&&r.hd?" · "+fdate(r.hd):"")+'</span>';
-  if(r.st==="i"&&r.iv&&r.iv.d)h+='<span class="chip warn">'+esc(fdate(r.iv.d)+(r.iv.t?" "+r.iv.t:""))+'</span>';
+  var h="",lg=r.lg||[],l=lg[lg.length-1];
+  if(r.st==="ar")h+='<span class="chip mut">'+esc(t("Arquivado","保管")+(r.ad?" · "+fdate(r.ad):""))+'</span>';
+  if(r.st==="h")h+='<span class="chip ok">'+esc(t("Contratado","採用")+(r.hd?" · "+fdate(r.hd):""))+'</span>';
+  if(l&&l.k==="no")h+='<span class="chip warn">'+esc(t("Tentativa de contato ","連絡を試みた ")+fdate(dstr(l.t)))+'</span>';
+  else if(r.lc)h+='<span class="chip mut">'+esc(t("Último contato ","最終連絡 ")+fdate(dstr(r.lc)))+'</span>';
   (r.ce||[]).forEach(function(c){h+='<span class="chip">'+esc(lab(CE,c))+'</span>'});
   if(r.nj!=null&&r.nj!=="")h+='<span class="chip mut">日本語 '+esc(r.nj)+'%</span>';
-  if(r.wk)h+='<span class="chip mut">'+esc(t("Trabalha: ","就労: ")+lab(WY,r.wk))+'</span>';
   if(r.zf)h+='<span class="chip bad">'+esc(t("Zairyu pendente","在留カード未確認"))+'</span>';
   if(ix&&dupsOf(r,ix).length)h+='<span class="chip warn">'+esc(t("Possível duplicado","重複の可能性"))+'</span>';
   if(r.sp)h+='<span class="chip mut">'+esc(t("Casal","夫婦"))+'</span>';
@@ -245,25 +269,52 @@ function chips(r,ix){
 }
 function listView(){
   var f=S.f,ix=dupIndex(),L=filtered();
-  var inp=function(id,lbl,v,ty,ph){return '<div><label class="fl" for="fl-'+id+'">'+esc(lbl)+'</label><input class="fi" id="fl-'+id+'" data-fl="'+id+'" type="'+(ty||"text")+'" value="'+esc(v)+'" placeholder="'+esc(ph||"")+'"></div>'};
   var sel=function(id,lbl,T,v,blank){return '<div><label class="fl" for="fl-'+id+'">'+esc(lbl)+'</label><select class="fi" id="fl-'+id+'" data-fl="'+id+'">'+opts(T,v,blank)+'</select></div>'};
-  var stSel='<div><label class="fl" for="fl-st">'+esc(t("Situação","状況"))+'</label><select class="fi" id="fl-st" data-fl="st"><option value="act"'+(f.st==="act"?" selected":"")+'>'+esc(t("Em andamento","対応中"))+'</option>'+Object.keys(ST).map(function(k){return '<option value="'+k+'"'+(f.st===k?" selected":"")+'>'+esc(k==="h"?t("Contratados","採用済み"):lab(ST,k))+'</option>'}).join("")+'<option value="all"'+(f.st==="all"?" selected":"")+'>'+esc(t("Todos","すべて"))+'</option></select></div>';
-  var h='<div class="card"><div class="flt">'+inp("q",t("Buscar","検索"),f.q)+
-   inp("amin",t("Idade de","年齢 から"),f.amin,"number")+inp("amax",t("até","まで"),f.amax,"number")+
-   sel("gn",t("Gênero","性別"),GN,f.gn,t("Todos","すべて"))+sel("nat",t("Nacionalidade","国籍"),NAT,f.nat,t("Todas","すべて"))+
-   sel("ce",t("Certificação","資格"),CE,f.ce,t("Todas","すべて"))+inp("ct",t("Cidade / província","市・県"),f.ct)+
-   sel("wk",t("Trabalhando","就労中"),WY,f.wk,t("Todos","すべて"))+sel("car",t("Carro","車"),YN,f.car,t("Todos","すべて"))+sel("apt",t("Apartamento","住居"),YN,f.apt,t("Todos","すべて"))+stSel+
-   '<div><label class="fl" for="fl-zr">'+esc(t("Zairyu","在留カード"))+'</label><select class="fi" id="fl-zr" data-fl="zr"><option value="">'+esc(t("Todos","すべて"))+'</option><option value="1"'+(f.zr?" selected":"")+'>'+esc(t("Pendente","未確認"))+'</option></select></div>'+
+  var ageSel='<div><label class="fl" for="fl-age">'+esc(t("Idade","年齢"))+'</label><select class="fi" id="fl-age" data-fl="age"><option value="">'+esc(t("Todas","すべて"))+'</option>'+AGEB.map(function(b){return '<option value="'+b[0]+'"'+(f.age===b[0]?" selected":"")+'>'+esc(t(b[1],b[2]))+'</option>'}).join("")+'</select></div>';
+  var shSel='<div><label class="fl" for="fl-sh">'+esc(t("Mostrar","表示"))+'</label><select class="fi" id="fl-sh" data-fl="sh">'+[["",t("Ativos","対応中")],["ar",t("Arquivados","保管")],["h",t("Contratados","採用済み")]].map(function(o){return '<option value="'+o[0]+'"'+((f.sh||"")===o[0]?" selected":"")+'>'+esc(o[1])+'</option>'}).join("")+'</select></div>';
+  var h='<div class="card"><div class="flt">'+
+   '<div class="full"><label class="fl" for="fl-q">'+esc(t("Buscar por nome ou cidade","名前または市で検索"))+'</label><input class="fi" id="fl-q" data-fl="q" type="search" value="'+esc(f.q)+'" placeholder="'+esc(t("Digite um nome ou uma cidade","名前か市を入力"))+'" autocomplete="off"></div>'+
+   ageSel+sel("nat",t("Nacionalidade","国籍"),NAT,f.nat,t("Todas","すべて"))+sel("ce",t("Certificação","資格"),CE,f.ce,t("Todas","すべて"))+
+   sel("car",t("Possui carro","車あり"),YN,f.car,t("Todos","すべて"))+sel("apt",t("Precisa de apartamento","住居が必要"),YN,f.apt,t("Todos","すべて"))+shSel+
    '</div><div class="row" style="margin-top:8px"><button class="btn ghost sm" data-act="clear">'+esc(t("Limpar filtros","フィルターをクリア"))+'</button></div></div>';
   return '<div id="flt">'+h+'</div><div id="res">'+resHTML(L,ix)+'</div>';
 }
+function cardHTML(r,ix){
+  var qp=S.qp&&S.qp.id===r.id,shown=!!S.rev[r.id];
+  var bt=qp?"":(r.st==="ar"?'<div class="cbtn"><button class="btn ghost sm" data-act="react" data-id="'+r.id+'">'+esc(t("Reativar","再開"))+'</button></div>':
+    (r.st==="h"?"":'<div class="cbtn"><button class="btn sm" data-act="qc" data-id="'+r.id+'">📞 '+esc(t("Contatar","連絡する"))+'</button><button class="btn ghost sm" data-act="qa" data-id="'+r.id+'">'+esc(t("Arquivar","保管"))+'</button></div>'));
+  return '<div class="card click" tabindex="0" role="button" data-open="'+r.id+'"><div class="nm">'+esc(r.nm||"—")+'</div>'+
+   '<div class="muted">'+esc([r.ag?r.ag+t(" anos","歳"):"",lab(NAT,r.nat),[r.ct,r.pv].filter(Boolean).join(" / ")].filter(Boolean).join(" · "))+'</div>'+
+   '<div style="margin-top:4px">'+chips(r,ix)+'</div>'+(r.ph?'<div class="st" style="margin-top:4px">'+(shown?'📞 '+esc(r.ph):"📞 ••••••••")+'</div>':"")+
+   (qp?qpHTML(r):bt)+'</div>';
+}
+function qpHTML(r){
+  var q=S.qp,h='<div class="qp">',ta=function(ph){return '<textarea class="fi" id="qp-n" rows="3" placeholder="'+esc(ph)+'">'+esc(q.n||"")+'</textarea>'};
+  var cancel='<button class="btn ghost sm" data-act="qx">'+esc(t("Cancelar","キャンセル"))+'</button>';
+  if(q.mode==="c"){
+    h+=r.ph?'<div class="qph">📞 <b>'+esc(r.ph)+'</b></div>':'<div class="st">'+esc(t("Sem telefone cadastrado.","電話番号なし"))+'</div>';
+    if(!q.res)h+='<div class="st" style="margin:6px 0 4px">'+esc(t("Como foi?","結果は?"))+'</div><div class="cbtn"><button class="btn sm" data-qr="ok" data-id="'+r.id+'">'+esc(t("Atendeu","応答あり"))+'</button><button class="btn ghost sm" data-qr="no" data-id="'+r.id+'">'+esc(t("Não atendeu","不在"))+'</button><button class="btn ghost sm" data-qr="stop" data-id="'+r.id+'">'+esc(t("Não procura mais","もう探していない"))+'</button></div><div class="cbtn">'+cancel+'</div>';
+    else h+='<div class="st" style="margin:6px 0 4px"><b>'+esc(q.res==="ok"?t("Atendeu: escreva a observação","応答あり:メモを入力"):t("Não procura mais: será arquivado","もう探していない:保管します"))+'</b></div>'+ta(t("Observação (opcional)","メモ(任意)"))+'<div class="cbtn"><button class="btn sm" data-act="qsave" data-id="'+r.id+'">'+esc(q.res==="ok"?t("Salvar contato","保存"):t("Arquivar","保管"))+'</button>'+cancel+'</div>';
+  }else{
+    h+='<div class="st" style="margin-bottom:4px"><b>'+esc(t("Motivo para arquivar","保管の理由"))+'</b></div><div class="cbtn">'+Object.keys(ARQ).map(function(k){return '<button class="btn ghost sm" data-qa="'+k+'" data-id="'+r.id+'"'+(q.res===k?' aria-pressed="true" style="border-color:var(--accent);color:var(--accent)"':"")+'>'+esc(lab(ARQ,k))+'</button>'}).join("")+'</div>'+ta(t("Observação (opcional)","メモ(任意)"))+
+      '<div class="cbtn"><button class="btn sm" data-act="qsave" data-id="'+r.id+'">'+esc(t("Arquivar","保管"))+'</button>'+cancel+'</div>';
+  }
+  return h+'</div>';
+}
 function resHTML(L,ix){
-  var h='<p class="st" style="margin:10px 2px 0">'+esc(L.length+" "+t("candidato(s)","名"))+'</p><div class="grid" style="margin-top:6px">'+L.slice(0,300).map(function(r){
-    return '<div class="card click" tabindex="0" role="button" data-open="'+r.id+'"><div class="nm">'+esc(r.nm||"—")+'</div>'+
-     '<div class="muted">'+esc([r.ag?r.ag+t(" anos","歳"):"",lab(GN,r.gn),lab(NAT,r.nat),[r.ct,r.pv].filter(Boolean).join(" / ")].filter(Boolean).join(" · "))+'</div>'+
-     '<div style="margin-top:4px">'+chips(r,ix)+'</div><div class="st" style="margin-top:4px">'+(r.ph?"📞 ••••••••":"")+(r.ab?"":"")+'</div></div>';
-  }).join("")+'</div>'+(L.length>300?'<p class="st">'+esc(t("Mostrando 300. Use os filtros para ver os demais.","300件まで表示。絞り込んでください。"))+'</p>':"")+(L.length?"":'<p class="muted" style="padding:20px 4px">'+esc(S.recs.length?t("Nenhum candidato com esses filtros.","該当する人がいません。"):t("Ainda não há candidatos. Use “Novo candidato” ou importe os antigos em Ajustes.","まだ登録がありません。「新規」または設定から旧データを取り込めます。"))+'</p>');
+  var g={m:[],f:[],o:[]};L.slice(0,300).forEach(function(r){(g[r.gn==="m"||r.gn==="f"?r.gn:"o"]).push(r)});
+  var cnt={m:0,f:0,o:0};L.forEach(function(r){cnt[r.gn==="m"||r.gn==="f"?r.gn:"o"]++});
+  var col=function(k,title,cls){return '<div class="gcol'+(cls?" "+cls:"")+'"><div class="gh">'+title+' <span class="gn">('+cnt[k]+')</span></div>'+(g[k].length?g[k].map(function(r){return cardHTML(r,ix)}).join(""):'<p class="st">—</p>')+'</div>'};
+  var h='<div class="gcols">'+col("m",'<span aria-hidden="true">♂</span> '+esc(t("Homens","男性")))+col("f",'<span aria-hidden="true">♀</span> '+esc(t("Mulheres","女性")))+(cnt.o?col("o",esc(t("Sem gênero informado","性別未入力")),"gx"):"")+'</div>';
+  if(L.length>300)h+='<p class="st">'+esc(t("Mostrando 300. Use os filtros para ver os demais.","300件まで表示。絞り込んでください。"))+'</p>';
+  if(!L.length)h='<p class="muted" style="padding:20px 4px">'+esc(S.recs.length?t("Nenhum candidato com esses filtros.","該当する人がいません。"):t("Ainda não há candidatos. Use “Novo candidato”.","まだ登録がありません。「新規」から登録できます。"))+'</p>';
   return h;
+}
+function histHTML(r){
+  var lg=(r.lg||[]).slice().reverse();if(!lg.length)return "";
+  return '<div class="hist">'+lg.map(function(x){
+    var l=lab(LGK,x.k)+(x.k==="arq"&&x.x?" — "+lab(ARQ,x.x):"");
+    return '<div class="hi"><div class="st"><b>'+esc(fdate(dstr(x.t))+" "+new Date(x.t+9*36e5).toISOString().slice(11,16)+" · "+(x.by||"")+" · "+l)+'</b></div>'+(x.n?'<div>'+esc(x.n).replace(/\n/g,"<br>")+'</div>':"")+'</div>'}).join("")+'</div>';
 }
 
 /* ---------- ficha ---------- */
@@ -281,7 +332,7 @@ function fichaView(r){
    kv(t("Idade / gênero","年齢・性別"),esc([r.ag?r.ag:"",lab(GN,r.gn)].filter(Boolean).join(" · ")))+kv(t("Nacionalidade","国籍"),esc(lab(NAT,r.nat)))+
    kv(t("Onde mora","居住地"),esc([r.ct,r.pv].filter(Boolean).join(" / ")))+kv(t("Família","家族"),esc(kids))+
    kv(t("Casal com","パートナー"),sp?'<a href="#" data-open="'+sp.id+'">'+esc(sp.nm)+'</a>':"")+
-   kv(t("Carro","車"),esc(lab(YN,r.car)))+kv(t("Precisa de apartamento","住居が必要"),esc(lab(YN,r.apt)))+
+   kv(t("Possui carro","車あり"),esc(lab(YN,r.car)))+kv(t("Precisa de apartamento","住居が必要"),esc(lab(YN,r.apt)))+
    kv(t("Japonês","日本語"),r.nj!=null&&r.nj!==""?esc(r.nj+"%"):"")+
    kv(t("Certificações","資格"),(r.ce||[]).map(function(c){return esc(lab(CE,c))}).join(", ")+(r.cot?" ("+esc(r.cot)+")":""))+
    kv(t("Visto / zairyu","在留資格"),esc([r.vs,r.ze?t("validade ","期限 ")+fdate(r.ze):""].filter(Boolean).join(" · ")))+
@@ -294,16 +345,12 @@ function fichaView(r){
    kv(t("Observações","備考"),esc(r.ob).replace(/\n/g,"<br>"))+
    kv(t("Cadastrado","登録"),esc(fdate(r.cr)+(r.by?" · "+r.by:"")+(r.ub&&r.u?" · "+t("alterado por ","更新: ")+r.ub:"")))+
    '</dl></div>';
-  /* situação */
-  var iv=r.iv||{};
-  h+='<div class="card" style="margin-top:10px"><b>'+esc(t("Situação","状況"))+'</b><div class="row" style="margin-top:6px">'+
-   ["n","c","a","x"].map(function(k){return '<button class="btn ghost sm" data-st="'+k+'"'+(r.st===k?' aria-pressed="true" style="border-color:var(--accent);color:var(--accent)"':"")+'>'+esc(lab(ST,k))+'</button>'}).join("")+
-   (r.st!=="h"?'<button class="btn plus sm" data-act="hire">'+esc(t("Marcar como contratado","採用にする"))+'</button>':'<button class="btn ghost sm" data-st="c">'+esc(t("Desfazer contratação","採用を取り消す"))+'</button>')+'</div>'+
-   '<b style="display:block;margin-top:12px">'+esc(t("Entrevista","面接"))+'</b><div class="frm" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+
-   '<div><label class="fl" for="iv-d">'+esc(t("Data","日付"))+'</label><input class="fi" id="iv-d" type="date" value="'+esc(iv.d||"")+'"></div>'+
-   '<div><label class="fl" for="iv-t">'+esc(t("Horário","時間"))+'</label><input class="fi" id="iv-t" type="time" value="'+esc(iv.t||"")+'"></div>'+
-   '<div><label class="fl" for="iv-f">'+esc(t("Fábrica","工場"))+'</label><input class="fi" id="iv-f" value="'+esc(iv.f||"")+'"></div></div>'+
-   '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="ivsave">'+esc(t("Marcar entrevista","面接を登録"))+'</button>'+(r.st==="i"?'<button class="btn ghost sm" data-act="ivcancel">'+esc(t("Cancelar entrevista","面接を取消"))+'</button>':"")+'</div></div>';
+  var qpOn=S.qp&&S.qp.id===r.id;
+  h+='<div class="card" style="margin-top:10px"><b>'+esc(t("Contato","連絡"))+'</b>'+
+   '<div class="st" style="margin-top:4px">'+esc(r.lc?t("Último contato: ","最終連絡: ")+fdate(dstr(r.lc))+(r.lb?" · "+r.lb:""):t("Ainda sem contato registrado.","連絡の記録なし"))+'</div>'+
+   (qpOn?qpHTML(r):(r.st==="ar"?'<div class="cbtn"><button class="btn ghost sm" data-act="react" data-id="'+r.id+'">'+esc(t("Reativar","再開"))+'</button></div>':
+     (r.st==="h"?"":'<div class="cbtn"><button class="btn sm" data-act="qc" data-id="'+r.id+'">📞 '+esc(t("Contatar novamente","再連絡"))+'</button><button class="btn ghost sm" data-act="qa" data-id="'+r.id+'">'+esc(t("Arquivar","保管"))+'</button></div>')))+
+   histHTML(r)+'</div>';
   var lg=S.plog.filter(function(x){return x.id===r.id}).slice(-5).reverse();
   if(lg.length)h+='<div class="card" style="margin-top:10px"><b>'+esc(t("Quem consultou o telefone","電話番号を見た人"))+'</b><div class="st">'+lg.map(function(x){return esc(x.by+" · "+new Date(x.t+9*36e5).toISOString().slice(0,16).replace("T"," "))}).join("<br>")+'</div></div>';
   h+='<div class="row" style="margin-top:12px"><button class="btn ghost sm" data-act="doc">'+esc(t("Baixar ficha (Word, A4)","ファイル(Word・A4)"))+'</button><button class="btn ghost sm" data-act="print">'+esc(t("Imprimir ficha","印刷"))+'</button><button class="btn ghost sm" data-act="del" style="margin-left:auto;color:#c0392b">'+esc(t("Excluir candidato","削除"))+'</button></div>';
@@ -325,7 +372,7 @@ function formView(r){
    '<div class="sec">'+esc(t("Contato e moradia","連絡先・住所"))+'</div>'+
    f("ph",t("Telefone","電話番号"),i("ph",r.ph,"tel",'autocomplete="off"'))+f("ap",t("Aplicativos","アプリ"),chk("ap",APS,r.ap),"full")+
    f("pv",t("Província","都道府県"),i("pv",r.pv))+f("ct",t("Cidade","市区町村"),i("ct",r.ct))+
-   f("car",t("Tem carro","車"),s("car",YN,r.car))+f("apt",t("Precisa de apartamento","住居が必要"),s("apt",YN,r.apt))+
+   f("car",t("Possui carro","車あり"),s("car",YN,r.car))+f("apt",t("Precisa de apartamento","住居が必要"),s("apt",YN,r.apt))+
    '<div class="sec">'+esc(t("Família","家族"))+'</div>'+
    f("fam",t("Situação familiar","家族構成"),s("fam",FAM,r.fam))+f("kids",t("Filhos e idades","子供と年齢"),i("kids",r.kids))+
    '<div class="full" id="pp" '+(r.fam==="c"&&nw?"":"hidden")+'><div class="frm"><div class="sec">'+esc(t("Parceiro(a) — vira um segundo registro ligado","パートナー(別の登録としてリンク)"))+'</div>'+
@@ -339,8 +386,7 @@ function formView(r){
    f("wk",t("Trabalhando agora","就労中"),s("wk",WY,r.wk))+f("jb",t("Vaga oferecida","紹介した仕事"),i("jb",r.jb))+
    f("rt",t("Valor da hora (opcional)","時給(任意)"),i("rt",r.rt,"number",'min="0" step="10"'))+f("rc",t("Reação ao valor","時給への反応"),s("rc",RC,r.rc))+
    f("src",t("Como soube de nós","きっかけ"),s("src",SRC,r.src))+
-   '<div class="sec">'+esc(t("Situação","状況"))+'</div>'+
-   f("st",t("Situação","状況"),s("st",ST,r.st||"n",""))+
+   '<div class="sec">'+esc(t("Motivos e observações","理由・備考"))+'</div>'+
    f("why",t("Motivo de não vir ou recusar","不参加・辞退の理由"),chk("why",WHY,r.why),"full")+f("whyT",t("Outro motivo (texto)","その他の理由"),i("whyT",r.whyT),"full")+
    f("ob",t("Observações","備考"),'<textarea class="fi" id="f-ob" rows="3">'+esc(r.ob||"")+'</textarea>',"full")+
    '</div><div class="ftr"><button class="btn plus" type="submit">'+esc(nw?t("Cadastrar","登録"):t("Salvar","保存"))+'</button><button class="btn ghost" type="button" data-act="cancelform">'+esc(t("Cancelar","キャンセル"))+'</button></div></form></div>';
@@ -351,8 +397,7 @@ function readForm(r){
   var g=function(n){return [].map.call(document.querySelectorAll('input[data-g="'+n+'"]:checked'),function(e){return e.value})};
   Object.assign(r,{nm:v("nm"),ag:v("ag")?+v("ag"):"",gn:v("gn"),nat:v("nat"),ph:v("ph"),ap:g("ap"),pv:v("pv"),ct:v("ct"),car:v("car"),apt:v("apt"),fam:v("fam"),kids:v("kids"),
     nj:v("nj")===""?"":+v("nj"),vs:v("vs"),ze:v("ze"),zf:$("f-zf").checked,ce:g("ce"),cot:v("cot"),wk:v("wk"),jb:v("jb"),rt:v("rt")?+v("rt"):"",rc:v("rc"),src:v("src"),
-    st:v("st")||"n",why:g("why"),whyT:v("whyT"),ob:v("ob")});
-  if(r.st==="h"&&!r.hd)r.hd=today();
+    why:g("why"),whyT:v("whyT"),ob:v("ob")});
   return r;
 }
 /* ---------- ficha para impressão (A4) ---------- */
@@ -367,7 +412,7 @@ function docHTML(r){
    [t("Visto (zairyu)","在留資格"),[r.vs,r.ze?t("validade ","期限 ")+fdate(r.ze):"",r.zf?t("FOTO DO ZAIRYU PENDENTE","在留カード写真 未確認"):(r.vs?t("foto do zairyu recebida","写真 確認済み"):"")].filter(Boolean).join(" · ")],
    [t("Trabalhando agora","就労中"),lab(WY,r.wk)],[t("Vaga oferecida","紹介した仕事"),r.jb],
    [t("Valor da hora","時給"),(r.rt?"¥"+r.rt+" ":"")+lab(RC,r.rc)],[t("Como soube","きっかけ"),lab(SRC,r.src)],
-   [t("Entrevista","面接"),r.iv&&r.iv.d?fdate(r.iv.d)+(r.iv.t?" "+r.iv.t:"")+(r.iv.f?" · "+r.iv.f:""):""],[t("Situação","状況"),lab(ST,r.st||"n")+(r.hd?" · "+fdate(r.hd):"")],
+   [t("Entrevista","面接"),r.iv&&r.iv.d?fdate(r.iv.d)+(r.iv.t?" "+r.iv.t:"")+(r.iv.f?" · "+r.iv.f:""):""],[t("Último contato","最終連絡"),r.lc?fdate(dstr(r.lc))+(r.lb?" · "+r.lb:""):""],
    [t("Motivos","理由"),(r.why||[]).map(function(w){return lab(WHY,w)}).join(", ")+(r.whyT?" · "+r.whyT:"")],[t("Atendido por","担当"),(r.by||"")+" · "+fdate(r.cr)]
   ].filter(function(x){return x[1]});
   var td=rows.map(function(x){return '<tr><td class="k">'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>'}).join("");
@@ -487,14 +532,53 @@ function render(){
   }else if(S.tab==="vag")body=placeholder(t("Vagas","求人"));else body=placeholder(t("Estatísticas","統計"));
   var tabs=[["cand",t("Candidatos","応募者")],["vag",t("Vagas","求人")],["est",t("Estatísticas","統計")]];
   app.innerHTML='<header class="top"><div class="logo">DR</div><h1>Digital Recruitment Goro</h1><span class="st" id="sync" aria-live="polite">'+esc(S.sync)+'</span>'+
-   '<button class="btn ghost sm" data-act="lang" aria-label="Language">'+(JA?"PT":"日本語")+'</button><button class="btn ghost sm" data-act="settings" aria-label="'+esc(t("Ajustes","設定"))+'">⚙</button>'+
+   '<button class="btn ghost sm" data-act="lang" aria-label="Language">'+(JA?"PT":"日本語")+'</button><button class="btn ghost sm" data-act="theme" aria-label="'+esc(t("Cores e tema","配色とテーマ"))+'">🎨</button><button class="btn ghost sm" data-act="settings" aria-label="'+esc(t("Ajustes","設定"))+'">⚙</button>'+
    '<button class="btn plus" data-act="new">+ '+esc(t("Novo candidato","新規登録"))+'</button></header>'+
    '<div class="tabs" role="tablist">'+tabs.map(function(x){return '<button class="tab" role="tab" data-tab="'+x[0]+'" aria-selected="'+(S.tab===x[0])+'">'+esc(x[1])+'</button>'}).join("")+'</div>'+body;
 }
 function resetView(){S.view={k:"list"};S.tab="cand";}
 function cur(){return S.recs.filter(function(x){return x.id===S.view.id})[0]}
 function saveCur(r){return saveRec(r).then(function(){render()})}
+
+function themeDlg(){
+  var d=document.createElement("div");d.className="dlg";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");
+  function draw(){
+    d.innerHTML='<div><b>'+esc(t("Cores e tema","配色とテーマ"))+'</b><p class="st" style="margin:10px 0 4px">'+esc(t("Cores","配色"))+'</p><div class="cbtn">'+
+      '<button class="sw" data-pal="" aria-pressed="'+(PALID===""?"true":"false")+'">'+esc(t("Padrão","標準"))+'</button>'+
+      Object.keys(PALS).map(function(k){return '<button class="sw" data-pal="'+k+'" aria-pressed="'+(PALID===k?"true":"false")+'"><i style="background:'+PALS[k].l["--accent"]+'"></i>'+esc(t(PALS[k].n[0],PALS[k].n[1]))+'</button>'}).join("")+'</div>'+
+      '<p class="st" style="margin:12px 0 4px">'+esc(t("Tema","テーマ"))+'</p><div class="cbtn">'+
+      [["auto",t("Automático","自動")],["light",t("Claro","ライト")],["dark",t("Escuro","ダーク")]].map(function(x){return '<button class="sw" data-th="'+x[0]+'" aria-pressed="'+(THEME===x[0]?"true":"false")+'">'+esc(x[1])+'</button>'}).join("")+'</div>'+
+      '<div class="ftr"><button class="btn" data-ok="1">'+esc(t("Pronto","OK"))+'</button></div></div>';
+  }
+  d.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b){if(e.target===d)d.remove();return}
+    if(b.dataset.ok){d.remove();return}
+    if(b.dataset.pal!==undefined){PALID=b.dataset.pal;LS.s("dr-pal",PALID)}
+    if(b.dataset.th){THEME=b.dataset.th;LS.s("dr-theme",THEME)}
+    applyTheme();draw();
+  });
+  draw();document.body.appendChild(d);
+}
 /* ---------- eventos ---------- */
+function qFind(id){return S.recs.filter(function(x){return x.id===id})[0]}
+function qRefresh(){if(S.view.k==="list"&&S.tab==="cand")refreshRes();else render()}
+function qAct(el){
+  var D=el.dataset,r=qFind(D.id||(S.qp&&S.qp.id)),a=D.act;
+  if(a==="qx"){S.qp=null;qRefresh();return}
+  if(!r)return;
+  if(a==="qc"){S.qp={id:r.id,mode:"c",res:"",n:""};if(!S.rev[r.id]){S.rev[r.id]=1;S.plog.push({id:r.id,by:CFG.who,t:Date.now()});queue(function(){return savePlog()})}qRefresh();return}
+  if(a==="qa"){S.qp={id:r.id,mode:"a",res:"",n:""};qRefresh();return}
+  if(a==="react"){addLog(r,"re");saveRec(r);qRefresh();return}
+  if(D.qr){
+    if(D.qr==="no"){S.qp=null;addLog(r,"no");saveRec(r);qRefresh();return}
+    S.qp.res=D.qr;qRefresh();return}
+  if(D.qa){S.qp.res=D.qa;qRefresh();return}
+  if(a==="qsave"){
+    var n=($("qp-n")?$("qp-n").value.trim():"")||"",q=S.qp;
+    if(q.mode==="c"&&q.res==="ok")addLog(r,"ok",n);
+    else{if(q.mode==="c"&&q.res==="stop"){r.lc=Date.now();r.lb=CFG.who}addLog(r,"arq",n,q.mode==="c"?"stop":(q.res||"oth"))}
+    S.qp=null;saveRec(r);qRefresh();return}
+}
 function refreshRes(){var e=$("res");if(e)e.innerHTML=resHTML(filtered(),dupIndex())}
 function mergeInto(a,b){
   ["nm","ag","gn","nat","pv","ct","car","apt","fam","kids","nj","vs","ze","cot","wk","jb","rt","rc","src","ob","iv"].forEach(function(k){if((a[k]==null||a[k]==="")&&b[k]!=null&&b[k]!=="")a[k]=b[k]});
@@ -505,10 +589,13 @@ function mergeInto(a,b){
 }
 function setStatus(r,k){r.st=k;if(k==="h"&&!r.hd)r.hd=today();if(k!=="h")delete r.hd;saveCur(r)}
 document.addEventListener("click",function(e){
-  var el=e.target.closest&&e.target.closest("[data-open],[data-act],[data-st],[data-merge],[data-tab]");if(!el)return;
+  var el=e.target.closest&&e.target.closest("[data-open],[data-act],[data-st],[data-merge],[data-tab],[data-qr],[data-qa]");if(!el)return;
   if(el.tagName==="A")e.preventDefault();
+  if(e.target.closest(".qp")&&!e.target.closest("[data-act],[data-qr],[data-qa]"))return;
   var D=el.dataset,r;
-  if(D.open){S.tab="cand";S.view={k:"ficha",id:D.open};render();window.scrollTo(0,0);return}
+  if(D.qr||D.qa||D.act==="qc"||D.act==="qa"||D.act==="qx"||D.act==="qsave"||D.act==="react"){qAct(el);return}
+  if(D.act==="theme"){themeDlg();return}
+  if(D.open){S.qp=null;S.tab="cand";S.view={k:"ficha",id:D.open};render();window.scrollTo(0,0);return}
   if(D.tab){S.tab=D.tab;if(D.tab==="cand")S.view={k:"list"};render();return}
   if(D.st){r=cur();if(r)setStatus(r,D.st);return}
   if(D.merge){
@@ -520,8 +607,8 @@ document.addEventListener("click",function(e){
   if(a==="lang"){JA=!JA;LS.s("dr-lang",JA?"ja":"pt");render();return}
   if(a==="settings"){S.tab="cfg";render();return}
   if(a==="new"){S.tab="cand";S.view={k:"form"};render();window.scrollTo(0,0);return}
-  if(a==="back"||a==="cancelform"){S.view=(a==="cancelform"&&S.view.id)?{k:"ficha",id:S.view.id}:{k:"list"};render();return}
-  if(a==="clear"){S.f={q:"",amin:"",amax:"",gn:"",nat:"",ce:"",ct:"",wk:"",car:"",apt:"",st:"act",zr:""};render();return}
+  if(a==="back"||a==="cancelform"){S.qp=null;S.view=(a==="cancelform"&&S.view.id)?{k:"ficha",id:S.view.id}:{k:"list"};render();return}
+  if(a==="clear"){S.f={q:"",age:"",nat:"",ce:"",car:"",apt:"",sh:""};render();return}
   if(a==="retry"){load().then(render);return}
   if(a==="saveconn"){
     var u=$("s-url").value.trim(),k=$("s-tok").value.trim(),w=$("s-who").value.trim();
@@ -536,23 +623,12 @@ document.addEventListener("click",function(e){
   if(a==="edit"){S.view={k:"form",id:r.id};render();window.scrollTo(0,0);return}
   if(a==="showph"){S.rev[r.id]=1;S.plog.push({id:r.id,by:CFG.who,t:Date.now()});queue(function(){return savePlog()});render();return}
   if(a==="zok"){r.zf=false;saveCur(r);return}
-  if(a==="hire"){if(confirm(t("Marcar “","採用にしますか:「")+(r.nm||"")+t("” como contratado? Ele sai da lista principal, mas os dados ficam guardados.","」を採用にします。一覧からは外れますがデータは残ります。")))setStatus(r,"h");return}
-  if(a==="ivsave"){var d=$("iv-d").value;if(!d){toast(t("Escolha a data da entrevista.","面接日を選んでください。"));return}
-    r.iv={d:d,t:$("iv-t").value,f:$("iv-f").value.trim()};r.st="i";saveCur(r);return}
-  if(a==="ivcancel"){delete r.iv;r.st="c";saveCur(r);return}
-  if(a==="del"){
-    if(!confirm(t("Excluir “","削除しますか:「")+(r.nm||"")+t("” de vez? Isso não pode ser desfeito. Para quem foi só descartado, prefira mudar a situação.","」。元に戻せません。")))return;
-    var sk=r.sk,id=r.id;
-    S.recs=S.recs.filter(function(x){return x.id!==id});
-    var ks={};ks[sk]=1;
-    S.recs.forEach(function(x){if(x.sp===id){delete x.sp;x.u=Date.now();x.ub=CFG.who;ks[x.sk]=1}});
-    S.view={k:"list"};render();
-    queue(function(){var p=Promise.resolve();Object.keys(ks).forEach(function(k){p=p.then(function(){return saveKey(k)})});return p}).then(render);return}
+  if(false){if(confirm(t("Marcar “","採用にしますか:「")+(r.nm||"")+t("” como contratado? Ele sai da lista principal, mas os dados ficam guardados.","」を採用にします。一覧からは外れますがデータは残ります。")))setStatus(r,"h");return}
   if(a==="doc"){downloadDoc(r);return}
   if(a==="print"){printDoc(r);return}
 });
 function onFilter(e){
-  var el=e.target;if(!el.dataset||!el.dataset.fl)return;
+  var el=e.target;if(el.id==="qp-n"){if(S.qp)S.qp.n=el.value;return}if(!el.dataset||!el.dataset.fl)return;
   S.f[el.dataset.fl]=el.value;refreshRes();
 }
 document.addEventListener("input",onFilter);document.addEventListener("change",function(e){
