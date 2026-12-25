@@ -520,7 +520,8 @@ var MOR={y:["Apartamento disponível","寮あり"],c:["Moradia sob consulta","�
 var TRP={p:["Transporte próprio","自家用車通勤"],o:["Transporte da empresa","送迎あり"]};
 var BEN={fr:["Folgas remuneradas","有給の休み"],yk:["Yukyu","有給休暇"],sh:["Shakai hoken (desde o início)","社会保険(入社時から)"],ko:["Koyo hoken","雇用保険"],ro:["Rosai","労災"],he:["Adicional de 25% nas horas extras","残業25%増"],au:["Aumento salarial","昇給あり"],un:["Uniforme e EPIs fornecidos","制服・保護具支給"],cb:["Combustível pago","ガソリン代支給"],mg:["Mudança gratuita (após 6 meses)","引っ越し無料(6か月後)"]};
 function money(n){return "¥"+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,".")}
-function ctOf(v){return v.cc?S.cts.filter(function(c){return c.id===v.cc&&!c.x})[0]:null}
+function ctsOf(v){var ids=v.cs||(v.cc?[v.cc]:[]);return S.cts.filter(function(c){return !c.x&&ids.indexOf(c.id)>=0})}
+function ctOf(v){return ctsOf(v)[0]||null}
 function vprice(v){
   var a=+v.v1||0,b=+v.v2||0;if(!a&&!b)return "";
   if(a&&b&&a!==b)return money(Math.min(a,b))+" a "+money(Math.max(a,b))+" por hora";
@@ -528,7 +529,7 @@ function vprice(v){
 }
 function vmiss(v){
   var m=[];if(!v.fn)m.push(t("função","職種"));if(!v.ci)m.push(t("cidade","市"));if(!v.v1&&!v.v2)m.push(t("valor","時給"));
-  if(!v.hr)m.push(t("horário","勤務時間"));if(!v.al)m.push(t("almoço","昼休み"));if(!ctOf(v))m.push(t("contato","連絡先"));
+  if(!v.hr)m.push(t("horário","勤務時間"));if(!v.al)m.push(t("almoço","昼休み"));if(!ctsOf(v).length)m.push(t("contato","連絡先"));
   return m;
 }
 function vmatch(v){
@@ -580,7 +581,9 @@ function adText(v,lang){
   (v.bn||[]).forEach(function(k){if(BENL[k])L.push("✅ "+BENL[k][X])});
   if(v.mv)L.push("🏠 "+MORL[v.mv][X]);if(v.tr)L.push("🚗 "+TRPL[v.tr][X]);
   var ad=pick("ad");if(ad)L.push("📍 "+["Local de trabalho: ","勤務先: ","Work location: "][X]+ad);
-  if(c)L.push("📞 "+(X===0?"Agende sua entrevista com "+c.nm+": "+c.ph+" (WhatsApp)":X===1?"面接のお申し込み: "+c.nm+" "+c.ph+"(WhatsApp)":"To book an interview, contact "+c.nm+": "+c.ph+" (WhatsApp)"));
+  var cl=ctsOf(v);
+  if(cl.length===1){c=cl[0];L.push("📞 "+(X===0?"Agende sua entrevista com "+c.nm+": "+c.ph+" (WhatsApp)":X===1?"面接のお申し込み: "+c.nm+" "+c.ph+"(WhatsApp)":"To book an interview, contact "+c.nm+": "+c.ph+" (WhatsApp)"))}
+  else if(cl.length>1){L.push("📞 "+["Agende sua entrevista (WhatsApp):","面接のお申し込み(WhatsApp):","To book an interview (WhatsApp):"][X]);cl.forEach(function(k){L.push("• "+k.nm+" "+k.ph)})}
   return {text:L.join("\n"),untr:untr};
 }
 function mergeList(local,remote){var m={};remote.forEach(function(x){m[x.id]=x});local.forEach(function(x){var y=m[x.id];if(!y||(x.u||0)>=(y.u||0))m[x.id]=x});return Object.keys(m).map(function(k){return m[k]})}
@@ -620,7 +623,7 @@ function vagDet(v){
    kv(t("Certificações exigidas","必要資格"),(v.rq||[]).map(function(k){return esc(lab(CE,k))}).join(", "))+kv(t("Tarefas","作業"),esc(v.tk))+
    kv(t("Horário","勤務時間"),esc(v.hr))+kv(t("Almoço","昼休み"),esc(v.al))+kv(t("Zangyo","残業"),esc(v.zg))+kv(t("Sábados","土曜"),esc(v.sb))+
    kv(t("Benefícios","待遇"),(v.bn||[]).map(function(k){return esc(lab(BEN,k))}).join(", "))+kv(t("Moradia","住居"),esc(lab(MOR,v.mv)))+kv(t("Transporte","通勤"),esc(lab(TRP,v.tr)))+
-   kv(t("Contato no anúncio","連絡先"),c?esc(c.nm+" · "+c.ph):"")+kv(t("Observações internas","社内メモ"),esc(v.ob).replace(/\n/g,"<br>"))+
+   kv(t("Contatos no anúncio","連絡先"),ctsOf(v).map(function(k){return esc(k.nm+" · "+k.ph)}).join("<br>"))+kv(t("Observações internas","社内メモ"),esc(v.ob).replace(/\n/g,"<br>"))+
    kv(t("Cadastrada","登録"),esc(fdate(v.cr)+(v.by?" · "+v.by:"")));
   var sts=[["o",t("Abrir vaga","募集開始")],["p",t("Pausar","一時停止")],["f",t("Fechar","終了")]].filter(function(x){return x[0]!==st});
   var pub=(v.pub||[]).slice().reverse();
@@ -657,7 +660,7 @@ function vagForm(v){
   var s=function(id,T,val,blank){return '<select class="fi" id="v-'+id+'">'+opts(T,val,blank===undefined?"—":blank)+'</select>'};
   var chk=function(name,T,arr){return '<div class="row">'+Object.keys(T).map(function(k){return '<label style="display:flex;gap:5px;align-items:center;margin-right:8px"><input type="checkbox" data-g="'+name+'" value="'+k+'"'+((arr||[]).indexOf(k)>=0?" checked":"")+'> '+esc(lab(T,k))+'</label>'}).join("")+'</div>'};
   var cts=S.cts.filter(function(c){return !c.x});
-  var ctSel='<select class="fi" id="v-cc"><option value="">—</option>'+cts.map(function(c){return '<option value="'+c.id+'"'+(v.cc===c.id?" selected":"")+'>'+esc(c.nm+" · "+c.ph)+'</option>'}).join("")+'</select>';
+  var sel0=v.cs||(v.cc?[v.cc]:[]),ctSel=cts.length?'<div class="row"><label style="display:flex;gap:5px;align-items:center;margin-right:10px"><input type="checkbox" id="v-csall"'+(cts.length&&cts.every(function(c){return sel0.indexOf(c.id)>=0})?" checked":"")+'> <b>'+esc(t("Todos","全員"))+'</b></label>'+cts.map(function(c){return '<label style="display:flex;gap:5px;align-items:center;margin-right:10px"><input type="checkbox" data-g="cs" value="'+c.id+'"'+(sel0.indexOf(c.id)>=0?" checked":"")+'> '+esc(c.nm+" · "+c.ph)+'</label>'}).join("")+'</div>':"";
   return '<div class="card"><div class="nm" style="font-size:20px">'+esc(nw?t("Nova vaga","新規求人"):t("Editar vaga","求人を編集"))+'</div><p class="st">'+esc(t("Pode salvar incompleto: o que faltar aparece como aviso.","未入力があっても保存できます。足りない項目は警告で表示されます。"))+'</p>'+
    '<form id="vf" novalidate><div class="frm">'+
    '<div class="sec">'+esc(t("Vaga","求人"))+'</div>'+
@@ -681,7 +684,7 @@ function vagForm(v){
    '<div class="full"><details><summary style="cursor:pointer;font-weight:800;margin:6px 0">'+esc(t("Traduções do anúncio (opcional)","広告の翻訳(任意)"))+'</summary><p class="st">'+esc(t("Escreva aqui as partes livres em japonês e inglês. Se ficar em branco, o anúncio usa o texto em português. As partes fixas (benefícios, valor etc.) já são traduzidas pelo app.","自由記入欄の日本語・英語を入力。空欄の場合はポルトガル語が使われます。待遇や時給などは自動翻訳されます。"))+'</p><div class="frm">'+
      TF.map(function(x){return '<div><label class="fl" for="v-j-'+x[0]+'">'+esc(t(x[1],x[2]))+' — 日本語</label><input class="fi" id="v-j-'+x[0]+'" value="'+esc((v.ja||{})[x[0]]||"")+'"></div><div><label class="fl" for="v-e-'+x[0]+'">'+esc(t(x[1],x[2]))+' — English</label><input class="fi" id="v-e-'+x[0]+'" value="'+esc((v.en||{})[x[0]]||"")+'"></div>'}).join("")+'</div></details></div>'+
    '<div class="sec">'+esc(t("Contato e controle","連絡先・管理"))+'</div>'+
-   f("cc",t("Quem atende (aparece no anúncio)","担当者(広告に表示)"),ctSel+(cts.length?"":'<div class="st">'+esc(t("Cadastre os contatos em ⚙ Ajustes.","⚙設定で担当者を登録してください。"))+'</div>'),"full")+
+   f("cs",t("Quem atende (marque um ou mais; aparecem no anúncio)","担当者(複数選択可・広告に表示)"),ctSel+(cts.length?"":'<div class="st">'+esc(t("Cadastre os contatos em ⚙ Ajustes.","⚙設定で担当者を登録してください。"))+'</div>'),"full")+
    f("ob",t("Observações internas","社内メモ"),'<textarea class="fi" id="v-ob" rows="3">'+esc(v.ob||"")+'</textarea>',"full")+
    '</div><div class="ftr"><button class="btn plus" type="submit">'+esc(nw?t("Salvar vaga","保存"):t("Salvar","保存"))+'</button><button class="btn ghost" type="button" data-v="cancel" data-id="'+(v.id||"")+'">'+esc(t("Cancelar","キャンセル"))+'</button></div></form></div>';
 }
@@ -739,7 +742,7 @@ function disDlg(v,ids){
 function readVag(v){
   var q=function(id){var e=$("v-"+id);return e?e.value.trim():""},g=function(n){return [].map.call(document.querySelectorAll('input[data-g="'+n+'"]:checked'),function(e){return e.value})};
   Object.assign(v,{fn:q("fn"),cl:q("cl"),n:q("n")?+q("n"):"",ini:q("ini"),st:q("st")||"r",ci:q("ci"),pv:q("pv"),ad:q("ad"),v1:q("v1")?+q("v1"):"",v2:q("v2")?+q("v2"):"",si:$("v-si").checked,
-    gn:q("gn"),am:q("am")?+q("am"):"",nj:$("v-nj").checked,ex:q("ex"),rq:g("rq"),tk:q("tk"),hr:q("hr"),al:q("al"),zg:q("zg"),sb:q("sb"),bn:g("bn"),mv:q("mv"),tr:q("tr"),cc:q("cc"),ob:q("ob")});
+    gn:q("gn"),am:q("am")?+q("am"):"",nj:$("v-nj").checked,ex:q("ex"),rq:g("rq"),tk:q("tk"),hr:q("hr"),al:q("al"),zg:q("zg"),sb:q("sb"),bn:g("bn"),mv:q("mv"),tr:q("tr"),cs:g("cs"),ob:q("ob")});delete v.cc;
   v.ja={};v.en={};TF.forEach(function(x){var j=q("j-"+x[0]),e2=q("e-"+x[0]);if(j)v.ja[x[0]]=j;if(e2)v.en[x[0]]=e2});
   return v;
 }
@@ -784,6 +787,8 @@ document.addEventListener("submit",function(e){
 
 document.addEventListener("input",function(e){if(e.target.id==="vf-ct"){S.vf.ct=e.target.value;var v=vcur(),w=$("vc");if(v&&w)w.innerHTML=vcHTML(v)}});
 document.addEventListener("change",function(e){if(e.target.id==="vf-age"){S.vf.age=e.target.value;var v=vcur(),w=$("vc");if(v&&w)w.innerHTML=vcHTML(v)}});
+
+document.addEventListener("change",function(e){if(e.target.id==="v-csall"){var on=e.target.checked;[].forEach.call(document.querySelectorAll('input[data-g="cs"]'),function(x){x.checked=on})}else if(e.target.dataset&&e.target.dataset.g==="cs"){var all=document.querySelectorAll('input[data-g="cs"]'),a=$("v-csall");if(a)a.checked=[].every.call(all,function(x){return x.checked})}});
 /* ---------- eventos ---------- */
 function qFind(id){return S.recs.filter(function(x){return x.id===id})[0]}
 function qRefresh(){if(S.view.k==="list"&&S.tab==="cand")refreshRes();else render()}
