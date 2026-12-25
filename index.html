@@ -236,7 +236,7 @@ var visible=function(r){return !r.mg};
 
 /* ---------- contato e arquivo ---------- */
 var ARQ={stop:["Não procura mais","もう探していない"],job:["Já está trabalhando","就労中"],val:["Não aceitou o valor","時給が合わない"],doc:["Sem visto ou documentos","在留資格・書類"],nor:["Sem retorno","連絡がつかない"],oth:["Outro motivo","その他"]};
-var LGK={ok:["Atendeu","応答あり"],no:["Não atendeu","不在"],arq:["Arquivado","保管"],re:["Reativado","再開"],dv:["Dispensado da vaga","求人から外した"],dr:["Voltou à vaga","求人に戻した"]};
+var LGK={ok:["Atendeu","応答あり"],no:["Não atendeu","不在"],arq:["Arquivado","保管"],re:["Reativado","再開"],dv:["Dispensado da vaga","求人から外した"],dr:["Voltou à vaga","求人に戻した"],hr:["Contratado (enviado ao Tantou)","採用(Tantouへ送信)"],ie:["Entrevista: aberta no Tantou","面接:Tantouで登録"]};
 function dstr(ts){return new Date(ts+9*36e5).toISOString().slice(0,10)}
 function addLog(r,k,note,x){
   var e={t:Date.now(),by:CFG.who,k:k};if(note)e.n=note;if(x)e.x=x;
@@ -244,7 +244,16 @@ function addLog(r,k,note,x){
   if(k==="ok"||k==="no"){r.lc=e.t;r.lb=CFG.who}
   if(k==="arq"){r.st="ar";r.ad=today();r.arq=x||"oth"}
   if(k==="re"){r.st="n";delete r.ad;delete r.arq}
+  if(k==="hr"){r.st="h";r.hd=today()}
   return r;
+}
+
+/* ---------- ligação com o Tantou (mesmo endereço base do GitHub Pages) ---------- */
+var TURL="https://goroyugengaisha-rgb.github.io/Tantou-Reminder/";
+function toTantou(r,k){
+  try{localStorage.setItem("dr-handoff",JSON.stringify({k:k,nm:r.nm||"",ag:r.ag||"",gn:r.gn||"",nat:r.nat||"",id:r.id,by:CFG.who,ts:Date.now()}))}
+  catch(e){toast(t("Não consegui preparar os dados para o Tantou.","Tantouへのデータ受け渡しに失敗しました。"));return false}
+  window.open(TURL,"_blank");return true;
 }
 /* ---------- listas e filtros ---------- */
 var nlow=function(s){return String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase()};
@@ -355,11 +364,12 @@ function fichaView(r){
    kv(t("Cadastrado","登録"),esc(fdate(r.cr)+(r.by?" · "+r.by:"")+(r.ub&&r.u?" · "+t("alterado por ","更新: ")+r.ub:"")))+
    '</dl></div>';
   var qpOn=S.qp&&S.qp.id===r.id;
+  var tb=r.st==="h"?"":'<div class="cbtn" style="margin-top:10px"><button class="btn ghost sm" data-act="tie">📅 '+esc(t("Marcar entrevista (Tantou)","面接を登録(Tantou)"))+'</button><button class="btn ghost sm" data-act="thire">✅ '+esc(t("Contratar (Tantou)","採用(Tantou)"))+'</button></div>';
   h+='<div class="card" style="margin-top:10px"><b>'+esc(t("Contato","連絡"))+'</b>'+
    '<div class="st" style="margin-top:4px">'+esc(r.lc?t("Último contato: ","最終連絡: ")+fdate(dstr(r.lc))+(r.lb?" · "+r.lb:""):t("Ainda sem contato registrado.","連絡の記録なし"))+'</div>'+
    (qpOn?qpHTML(r):(r.st==="ar"?'<div class="cbtn"><button class="btn ghost sm" data-act="react" data-id="'+r.id+'">'+esc(t("Reativar","再開"))+'</button></div>':
      (r.st==="h"?"":'<div class="cbtn"><button class="btn sm" data-act="qc" data-id="'+r.id+'">📞 '+esc(t("Contatar novamente","再連絡"))+'</button><button class="btn ghost sm" data-act="qa" data-id="'+r.id+'">'+esc(t("Arquivar","保管"))+'</button></div>')))+
-   histHTML(r)+'</div>';
+   tb+histHTML(r)+'</div>';
   var lg=S.plog.filter(function(x){return x.id===r.id}).slice(-5).reverse();
   if(lg.length)h+='<div class="card" style="margin-top:10px"><b>'+esc(t("Quem consultou o telefone","電話番号を見た人"))+'</b><div class="st">'+lg.map(function(x){return esc(x.by+" · "+new Date(x.t+9*36e5).toISOString().slice(0,16).replace("T"," "))}).join("<br>")+'</div></div>';
   h+='<div class="row" style="margin-top:12px"><button class="btn ghost sm" data-act="doc">'+esc(t("Baixar ficha (Word, A4)","ファイル(Word・A4)"))+'</button><button class="btn ghost sm" data-act="print">'+esc(t("Imprimir ficha","印刷"))+'</button><button class="btn ghost sm" data-act="del" style="margin-left:auto;color:#c0392b">'+esc(t("Excluir candidato","削除"))+'</button></div>';
@@ -964,6 +974,10 @@ document.addEventListener("click",function(e){
   if(a==="showph"){S.rev[r.id]=1;S.plog.push({id:r.id,by:CFG.who,t:Date.now()});queue(function(){return savePlog()});render();return}
   if(a==="zok"){r.zf=false;saveCur(r);return}
   if(false){if(confirm(t("Marcar “","採用にしますか:「")+(r.nm||"")+t("” como contratado? Ele sai da lista principal, mas os dados ficam guardados.","」を採用にします。一覧からは外れますがデータは残ります。")))setStatus(r,"h");return}
+  if(a==="tie"){if(toTantou(r,"e")){addLog(r,"ie");saveRec(r);render()}return}
+  if(a==="thire"){
+    if(!confirm(t("Contratar “","採用にしますか:「")+(r.nm||"")+t("”? Ele sai da lista principal (fica em Mostrar › Contratados) e o Tantou abre o cadastro de novo funcionário, sem o telefone.","」。一覧から外れ(「採用済み」で表示)、Tantouで新規従業員の登録画面が開きます。電話番号は渡しません。")))return;
+    addLog(r,"hr");saveRec(r);toTantou(r,"c");S.view={k:"list"};render();return}
   if(a==="doc"){downloadDoc(r);return}
   if(a==="print"){printDoc(r);return}
 });
