@@ -428,56 +428,6 @@ function printDoc(r){
   f.srcdoc=docHTML(r);
 }
 
-/* ---------- importação da planilha antiga ---------- */
-function toISO(s){
-  s=String(s||"").trim();if(!s)return "";
-  var m=s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);if(m)return m[1]+"-"+("0"+m[2]).slice(-2)+"-"+("0"+m[3]).slice(-2);
-  m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);if(m)return m[3]+"-"+("0"+m[2]).slice(-2)+"-"+("0"+m[1]).slice(-2);
-  return "";
-}
-function oldToRec(row){
-  var c=function(i){return String(row[i]==null?"":row[i]).trim()},low=function(i){return nlow(c(i))},notes=[];
-  var r={im:1,nm:c(1),ph:c(4)};
-  var d=toISO(c(0));r.cr=d?d+"T12:00:00.000Z":new Date().toISOString();
-  var ag=parseInt(c(2),10);r.ag=ag>0&&ag<100?ag:"";
-  var g=low(3);r.gn=/^m|masc|男|homem/.test(g)?"m":/^f|fem|女|mulher/.test(g)?"f":(g?"o":"");
-  var ap=low(5);r.ap=[];if(/whats/.test(ap))r.ap.push("w");if(/line|ライン/.test(ap))r.ap.push("l");if(/messenger/.test(ap))r.ap.push("m");if(ap&&!r.ap.length)r.ap.push("o");
-  r.ct=c(6);
-  var nj=c(7),n=parseInt(nj,10);if(!isNaN(n)&&n>=0&&n<=100)r.nj=Math.round(n/10)*10;else if(nj)notes.push("Nihongo: "+nj);
-  var ce=low(8);r.ce=[];if(/empilh|forklift|フォーク/.test(ce))r.ce.push("fk");if(/kuren|guindaste|crane|クレーン/.test(ce))r.ce.push("kr");if(/chu|médio|medio|中型/.test(ce))r.ce.push("ch");if(/ogata|grande|大型/.test(ce))r.ce.push("og");if(/solda|溶接/.test(ce))r.ce.push("sd");
-  if(c(8)&&!r.ce.length){r.ce.push("ot");r.cot=c(8)}
-  var jb=low(9);r.wk=/seguro|desemprego|失業/.test(jb)?"u":/^(s|sim|yes|はい)/.test(jb)?"y":/^(n|nao|não|no|いいえ)/.test(jb)?"n":"";if(c(9)&&!r.wk)notes.push("Trabalhando: "+c(9));
-  var yn=function(i){var v=low(i);return /^(s|sim|yes|はい|tem|precisa)/.test(v)?"y":/^(n|nao|no|いいえ)/.test(v)?"n":""};
-  r.car=yn(10);r.apt=yn(11);if(c(12)){r.kids=c(12);r.fam="f"}
-  var iv=toISO(c(13));if(iv)r.iv={d:iv,t:c(14).slice(0,5)};
-  var rt=parseInt(c(15).replace(/\D/g,""),10);if(rt>0&&rt<100000)r.rt=rt;else if(c(15))notes.push("Valor: "+c(15));
-  r.jb=c(16);r.by=c(17)||"";if(c(18))notes.unshift(c(18));
-  r.ob=notes.join("\n");
-  r.st=r.iv&&r.iv.d>=today()?"i":(r.iv?"c":"n");
-  return r;
-}
-function importOld(){
-  if(!confirm(t("Importar os candidatos da planilha antiga (aba “Página1”)? Isso só deve ser feito uma vez.","旧シート(Página1)から取り込みます。1回だけ実行してください。")))return;
-  setSync(t("Lendo a planilha antiga…","旧シートを読み込み中…"));
-  api({a:"old",sheet:"Página1"}).then(function(r){
-    if(!r.ok)throw new Error(r.e==="sem-aba"?t("não achei a aba Página1 (o Code.gs novo foi colado e implantado?)","Página1が見つかりません"):(r.e||"erro"));
-    var rows=r.rows||[];if(rows.length&&/nome|name|time|data|carimbo/i.test(String(rows[0][0])+String(rows[0][1])))rows=rows.slice(1);
-    var ix=dupIndex(),add=[],skip=0;
-    rows.forEach(function(row){
-      if(!String(row[1]||"").trim())return;
-      var n=oldToRec(row),du=dupsOf(n,ix).concat(add.filter(function(a){return (digits(a.ph)&&digits(a.ph)===digits(n.ph))||(norm(a.nm)===norm(n.nm)&&a.ag===n.ag)}));
-      if(du.length){skip++;return}
-      n.id=newId();n.sk=shardOf(n.cr);n.u=Date.now();n.ub=CFG.who;add.push(n);
-    });
-    if(!add.length){toast(t("Nada novo para importar.","新規データはありません。"));return}
-    if(!confirm(t("Vou importar ","取り込み: ")+add.length+t(" candidatos (",
-      "名(")+skip+t(" já existiam e foram ignorados). Continuar?","名は既存のためスキップ)。続行しますか?")))return;
-    add.forEach(function(x){S.recs.push(x)});
-    var keys={};add.forEach(function(x){keys[x.sk]=1});
-    queue(function(){var p=Promise.resolve();Object.keys(keys).forEach(function(k){p=p.then(function(){return saveKey(k)})});return p}).then(function(){toast(t("Importados: ","取り込み完了: ")+add.length);render()});
-  }).catch(function(e){toast(t("Não importou: ","取り込めません: ")+e.message);setSync("")});
-}
-
 /* ---------- retenção ---------- */
 function retPlan(){
   var lim=Date.now()-365*864e5,lim3=Date.now()-3*365*864e5,an=[],del=[];
@@ -514,7 +464,7 @@ function cfgView(){
    '<div><label class="fl" for="c-th">'+esc(t("Tema","テーマ"))+'</label><select class="fi" id="c-th"><option value="auto"'+(THEME==="auto"?" selected":"")+'>'+esc(t("Automático","自動"))+'</option><option value="light"'+(THEME==="light"?" selected":"")+'>'+esc(t("Claro","ライト"))+'</option><option value="dark"'+(THEME==="dark"?" selected":"")+'>'+esc(t("Escuro","ダーク"))+'</option></select></div></div>'+
    '<div class="row" style="margin-top:10px"><button class="btn sm" data-act="savecfg">'+esc(t("Salvar","保存"))+'</button></div></div>'+
    '<div class="card" style="margin-top:10px"><b>'+esc(t("Dados","データ"))+'</b><p class="muted">'+esc(n+t(" registros no total.","件登録"))+'</p>'+
-   '<div class="row"><button class="btn ghost sm" data-act="import">'+esc(t("Importar da planilha antiga","旧シートから取り込む"))+'</button></div></div>'+
+   '</div>'+
    '<div class="card" style="margin-top:10px"><b>'+esc(t("Retenção","保存期間"))+'</b><p class="muted">'+esc(t("Quem não foi contratado fica 1 ano com todos os dados; depois nome e telefone são apagados e fica uma linha anônima por até 3 anos. Contratados não entram nessa regra.","不採用の方は1年間保存。その後、氏名と電話番号を削除し、匿名データのみ最大3年保存します。採用者は対象外です。"))+'</p>'+
    '<p>'+esc(t("Agora: ","現在: ")+p.an.length+t(" para anonimizar, ","件を匿名化、")+p.del.length+t(" anônimos para remover.","件の匿名データを削除"))+'</p><button class="btn ghost sm" data-act="retgo">'+esc(t("Aplicar retenção","適用"))+'</button></div>'+
    '<div class="card" style="margin-top:10px"><b>'+esc(t("Conexão","接続"))+'</b><p class="muted">'+esc(t("Endereço e chave ficam só neste aparelho.","URLとキーはこの端末にのみ保存されます。"))+'</p><button class="btn bad sm" data-act="logout">'+esc(t("Desconectar este aparelho","この端末の接続を解除"))+'</button></div>';
@@ -617,7 +567,6 @@ document.addEventListener("click",function(e){
     CFG={url:u,tok:k,who:w};LS.s("dr-url",u);LS.s("dr-tok",k);LS.s("dr-who",w);S.loaded=false;render();load().then(function(){if(S.err&&/auth|bloq/.test(S.err)){LS.r("dr-tok");CFG.tok="";toast(t("Chave incorreta.","キーが違います。"))}render()});return}
   if(a==="savecfg"){CFG.who=$("c-who").value.trim()||CFG.who;LS.s("dr-who",CFG.who);PALID=$("c-pal").value;LS.s("dr-pal",PALID);THEME=$("c-th").value;LS.s("dr-theme",THEME);applyTheme();toast(t("Salvo neste aparelho.","保存しました。"));render();return}
   if(a==="logout"){if(confirm(t("Desconectar este aparelho? Os dados continuam na planilha.","この端末の接続を解除しますか?データはシートに残ります。"))){["dr-url","dr-tok","dr-who"].forEach(LS.r);CFG={url:"",tok:"",who:""};S.recs=[];S.loaded=false;render()}return}
-  if(a==="import"){importOld();return}
   if(a==="retgo"){retApply();return}
   r=cur();if(!r)return;
   if(a==="edit"){S.view={k:"form",id:r.id};render();window.scrollTo(0,0);return}
