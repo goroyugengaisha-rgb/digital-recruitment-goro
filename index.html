@@ -83,6 +83,12 @@ textarea.fi{height:auto;padding:8px 10px;min-height:70px}
 .sw{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1.5px solid var(--line);border-radius:999px;background:var(--surface);color:inherit;font:inherit;cursor:pointer}
 .sw i{width:14px;height:14px;border-radius:50%;display:inline-block}.sw[aria-pressed=true]{border-color:var(--accent);font-weight:700}
 @media (max-width:640px){.gcols{gap:6px}.gcols .card{padding:9px}.gcols .nm{font-size:14px}.gcols .muted{font-size:12px}.gcols .chip{font-size:10px;padding:1px 6px;margin:1px 3px 1px 0}.gcols .cbtn .btn{padding:7px 4px;font-size:12px;flex:1 1 0;white-space:nowrap}.gh{font-size:13px}}
+.kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:10px 0}
+.kpi{background:var(--surface);border-radius:14px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}.kpi b{display:block;font-size:28px;line-height:1.1;color:var(--accent)}.kpi span{font-size:12.5px;color:var(--muted)}.kpi em{display:block;font-style:normal;font-size:12px;margin-top:2px;color:var(--muted)}
+.sx{margin-top:10px}.sx>summary{cursor:pointer;font-weight:800;font-size:16px;padding:10px 2px}
+.sg{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+.br{display:grid;grid-template-columns:minmax(90px,1.3fr) 3fr 52px;gap:8px;align-items:center;margin:5px 0;font-size:13px}.br i{display:block;height:10px;border-radius:6px;background:var(--accent);min-width:2px}.br span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.br b{text-align:right;font-weight:700}
+.stb{width:100%;border-collapse:collapse;font-size:13px}.stb th,.stb td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}.stb th{color:var(--muted);font-weight:700}
 @media (max-width:640px){.kv{grid-template-columns:1fr}.grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -138,7 +144,7 @@ var lab=function(T,k){return T[k]?T[k][JA?1:0]:""};
 function opts(T,sel,blank){return (blank!==undefined?'<option value="">'+esc(blank)+'</option>':'')+Object.keys(T).map(function(k){return '<option value="'+k+'"'+(sel===k?' selected':'')+'>'+esc(lab(T,k))+'</option>'}).join("")}
 
 /* ---------- estado ---------- */
-var S={recs:[],ver:{},plog:[],tab:"cand",view:{k:"list"},f:{q:"",age:"",nat:"",ce:"",car:"",apt:"",sh:""},qp:null,vag:[],cts:[],vv:{k:"list"},vsh:"a",vf:{age:"",ct:""},rev:{},sync:"",loaded:false,err:""};
+var S={recs:[],ver:{},plog:[],tab:"cand",view:{k:"list"},f:{q:"",age:"",nat:"",ce:"",car:"",apt:"",sh:""},qp:null,vag:[],cts:[],vv:{k:"list"},vsh:"a",vf:{age:"",ct:""},sp:6,rev:{},sync:"",loaded:false,err:""};
 var Q=Promise.resolve();
 var norm=function(s){return String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().split(" ").sort().join(" ")};
 var digits=function(s){return String(s||"").replace(/\D/g,"")};
@@ -482,7 +488,7 @@ function render(){
   else if(S.tab==="cand"){
     var r=v.id&&S.recs.filter(function(x){return x.id===v.id})[0];
     if(v.k==="ficha"&&r)body=fichaView(r);else if(v.k==="form")body=formView(v.id?r:{});else body=listView();
-  }else if(S.tab==="vag")body=vagView();else body=placeholder(t("Estatísticas","統計"));
+  }else if(S.tab==="vag")body=vagView();else body=statsView();
   var tabs=[["cand",t("Candidatos","応募者")],["vag",t("Vagas","求人")],["est",t("Estatísticas","統計")]];
   app.innerHTML='<header class="top"><div class="logo">DR</div><h1>Digital Recruitment Goro</h1><span class="st" id="sync" aria-live="polite">'+esc(S.sync)+'</span>'+
    '<button class="btn ghost sm" data-act="lang" aria-label="Language">'+(JA?"PT":"日本語")+'</button><button class="btn ghost sm" data-act="theme" aria-label="'+esc(t("Cores e tema","配色とテーマ"))+'">🎨</button><button class="btn ghost sm" data-act="settings" aria-label="'+esc(t("Ajustes","設定"))+'">⚙</button>'+
@@ -789,6 +795,110 @@ document.addEventListener("input",function(e){if(e.target.id==="vf-ct"){S.vf.ct=
 document.addEventListener("change",function(e){if(e.target.id==="vf-age"){S.vf.age=e.target.value;var v=vcur(),w=$("vc");if(v&&w)w.innerHTML=vcHTML(v)}});
 
 document.addEventListener("change",function(e){if(e.target.id==="v-csall"){var on=e.target.checked;[].forEach.call(document.querySelectorAll('input[data-g="cs"]'),function(x){x.checked=on})}else if(e.target.dataset&&e.target.dataset.g==="cs"){var all=document.querySelectorAll('input[data-g="cs"]'),a=$("v-csall");if(a)a.checked=[].every.call(all,function(x){return x.checked})}});
+/* ---------- estatísticas ---------- */
+function statsData(){
+  var M=S.sp||6,now=Date.now(),W=M*30.4375*864e5,st=now-W,ps=st-W,D={M:M,now:now,st:st};
+  var live=S.recs.filter(function(r){return !r.mg}),crt=function(r){return Date.parse(r.cr)||0};
+  var inR=function(x,a,b){return x>=a&&x<b};
+  D.live=live;
+  D.newC=live.filter(function(r){return inR(crt(r),st,now+1)});D.prevNew=live.filter(function(r){return inR(crt(r),ps,st)}).length;
+  var ev=[];live.forEach(function(r){(r.lg||[]).forEach(function(x){ev.push(x)})});D.ev=ev;
+  var evP=ev.filter(function(x){return inR(x.t,st,now+1)}),evQ=ev.filter(function(x){return inR(x.t,ps,st)});
+  var cc=function(A){return A.filter(function(x){return x.k==="ok"||x.k==="no"}).length};
+  D.calls=cc(evP);D.prevCalls=cc(evQ);D.ok=evP.filter(function(x){return x.k==="ok"}).length;D.rate=D.calls?Math.round(D.ok*100/D.calls):null;
+  D.arqP=evP.filter(function(x){return x.k==="arq"});D.prevArq=evQ.filter(function(x){return x.k==="arq"}).length;
+  D.noContact=D.newC.filter(function(r){return !r.an&&r.st!=="ar"&&r.st!=="h"&&!(r.lg||[]).some(function(x){return x.k==="ok"||x.k==="no"})&&crt(r)<now-7*864e5}).length;
+  D.hired=live.filter(function(r){return r.st==="h"&&r.hd&&Date.parse(r.hd)>=st}).length;
+  D.open=S.vag.filter(function(v){return !v.x&&v.st==="o"});
+  var u={};D.open.forEach(function(v){vmatch(v).forEach(function(r){u[r.id]=1})});D.matchOpen=Object.keys(u).length;
+  D.evP=evP;
+  return D;
+}
+function cnt(A,fn){var o={};A.forEach(function(r){var k=fn(r);if(k==null)return;if(Array.isArray(k))k.forEach(function(x){o[x]=(o[x]||0)+1});else o[k]=(o[k]||0)+1});return o}
+function hbars(o,lbl,max,total,order){
+  var ks=Object.keys(o).sort(function(a,b){return order?order.indexOf(a)-order.indexOf(b):o[b]-o[a]});if(max)ks=ks.slice(0,max);
+  if(!ks.length)return '<p class="st">—</p>';
+  var top=o[ks[0]]||1,tot=total||ks.reduce(function(s,k){return s+o[k]},0)||1;
+  return ks.map(function(k){return '<div class="br"><span title="'+esc(lbl(k))+'">'+esc(lbl(k))+'</span><div><i style="width:'+Math.max(2,Math.round(o[k]*100/top))+'%"></i></div><b>'+o[k]+' <small style="font-weight:400;color:var(--muted)">'+Math.round(o[k]*100/tot)+'%</small></b></div>'}).join("");
+}
+function mbuckets(D,pick){
+  var Bz=D.M<=12?1:3,d=new Date(D.now+9*36e5),cur=d.getUTCFullYear()*12+d.getUTCMonth(),first=cur-(D.M-1),rows=[],ms=function(i){return Date.UTC(Math.floor(i/12),i%12,1)-9*36e5};
+  for(var i=first;i<=cur;i+=Bz){var e=Math.min(i+Bz-1,cur),lab2=Math.floor(i/12)+"/"+("0"+(i%12+1)).slice(-2)+(e>i?"–"+("0"+(e%12+1)).slice(-2):"");rows.push([lab2,i,e])}
+  var o={},order=[];
+  rows.forEach(function(r){o[r[0]]=pick(ms(r[1]),ms(r[2]+1));order.push(r[0])});
+  return {o:o,order:order};
+}
+function bars2(B,suffix){
+  var top=Math.max.apply(null,B.order.map(function(k){return B.o[k]}).concat([1]));
+  return B.order.map(function(k){return '<div class="br"><span>'+esc(k)+'</span><div><i style="width:'+Math.max(B.o[k]?2:0,Math.round(B.o[k]*100/top))+'%"></i></div><b>'+B.o[k]+'</b></div>'}).join("");
+}
+function delta(n,p){var d=n-p;return esc(t("antes: ","前期間: ")+p+(d?" ("+(d>0?"+":"")+d+")":""))}
+function statsView(){
+  var D=statsData(),N=D.newC,sel='<select class="fi" id="sp" style="max-width:200px">'+[3,6,12,24,36].map(function(m){return '<option value="'+m+'"'+(D.M===m?" selected":"")+'>'+m+t(" meses","か月")+'</option>'}).join("")+'</select>';
+  var kp=function(n,l,e){return '<div class="kpi"><b>'+n+'</b><span>'+esc(l)+'</span>'+(e?'<em>'+e+'</em>':"")+'</div>'};
+  var h='<div class="row" style="margin:6px 0"><label class="fl" for="sp" style="margin:0">'+esc(t("Período: últimos","期間:直近"))+'</label>'+sel+'<span style="flex:1"></span><button class="btn ghost sm" data-v="sumtxt">📋 '+esc(t("Resumo em texto","テキスト要約"))+'</button></div>';
+  h+='<div class="kpis">'+kp(N.length,t("Novos candidatos","新規応募者"),delta(N.length,D.prevNew))+kp(D.calls,t("Contatos feitos","連絡した回数"),delta(D.calls,D.prevCalls))+
+    kp(D.rate==null?"—":D.rate+"%",t("Taxa de atendimento","応答率"),esc(D.ok+t(" atenderam"," 件応答")))+kp(D.noContact,t("Sem contato registrado (+7 dias)","連絡の記録なし(7日超)"),"")+
+    kp(D.arqP.length,t("Arquivados","保管"),delta(D.arqP.length,D.prevArq))+kp(D.open.length,t("Vagas abertas hoje","募集中の求人"),esc(D.matchOpen+t(" candidatos combinam"," 名が条件に合う")))+kp(D.hired,t("Contratados","採用"),"")+'</div>';
+  var sec=function(title,inner){return '<details class="sx" open><summary>'+esc(title)+'</summary>'+inner+'</details>'};
+  var cd=function(title,inner){return '<div class="card"><b>'+esc(title)+'</b><div style="margin-top:6px">'+inner+'</div></div>'};
+  var nl=function(T){return function(k){return k==="_"?t("Não informado","未入力"):lab(T,k)}};
+  /* origem */
+  var mb=mbuckets(D,function(a,b){return D.live.filter(function(r){var c=Date.parse(r.cr)||0;return c>=a&&c<b}).length});
+  var wd=cnt(N,function(r){return ["dom","seg","ter","qua","qui","sex","sáb"][new Date((Date.parse(r.cr)||0)+9*36e5).getUTCDay()]});
+  var wdl=JA?{dom:"日",seg:"月",ter:"火",qua:"水",qui:"木",sex:"金","sáb":"土"}:{};
+  h+=sec(t("De onde vêm os candidatos","応募の経路"),'<div class="sg">'+cd(t("Novos por mês","月別の新規"),bars2(mb))+cd(t("Como soube de nós","きっかけ"),hbars(cnt(N,function(r){return r.src||"_"}),nl(SRC)))+cd(t("Dia da semana do cadastro","登録の曜日"),hbars(wd,function(k){return wdl[k]||k},0,0,["seg","ter","qua","qui","sex","sáb","dom"]))+'</div>');
+  /* perfil */
+  var bands=cnt(N,function(r){if(!r.ag)return "_";for(var i=0;i<AGEB.length;i++){var p=AGEB[i][0].split("-");if(r.ag>=+p[0]&&r.ag<=+p[1])return AGEB[i][0]}return "_"});
+  var bl=function(k){if(k==="_")return t("Não informado","未入力");var b=AGEB.filter(function(x){return x[0]===k})[0];return t(b[1],b[2])};
+  var cities={},cn={};N.forEach(function(r){var k=nlow((r.ct||"").trim());if(!k)return;cities[k]=(cities[k]||0)+1;cn[k]=cn[k]||r.ct.trim()});
+  var njb=cnt(N,function(r){if(r.nj===""||r.nj==null)return "_";return r.nj<=30?"0–30%":r.nj<=60?"40–60%":"70–100%"});
+  h+=sec(t("Perfil dos candidatos","応募者のプロフィール"),'<div class="sg">'+cd(t("Gênero","性別"),hbars(cnt(N,function(r){return r.gn||"_"}),nl(GN)))+cd(t("Faixa de idade","年齢層"),hbars(bands,bl,0,0,AGEB.map(function(x){return x[0]}).concat(["_"])))+cd(t("Nacionalidade","国籍"),hbars(cnt(N,function(r){return r.nat||"_"}),nl(NAT),8))+
+    cd(t("Cidades (10 mais)","市(上位10)"),hbars(cities,function(k){return cn[k]},10))+cd(t("Certificações","資格"),hbars(cnt(N,function(r){return (r.ce||[]).length?r.ce:null}),nl(CE)))+cd(t("Japonês","日本語"),hbars(njb,function(k){return k==="_"?t("Não informado","未入力"):k}))+
+    cd(t("Carro","車"),hbars(cnt(N,function(r){return r.car||"_"}),nl(YN)))+cd(t("Precisa de apartamento","住居が必要"),hbars(cnt(N,function(r){return r.apt||"_"}),nl(YN)))+'</div>');
+  /* atendimento */
+  var by={};D.evP.forEach(function(x){if(x.k!=="ok"&&x.k!=="no")return;var b=by[x.by||"—"]=by[x.by||"—"]||{ok:0,no:0};b[x.k]++});
+  var tb='<table class="stb"><tr><th>'+esc(t("Quem","担当"))+'</th><th>'+esc(t("Contatos","件数"))+'</th><th>'+esc(t("Atenderam","応答"))+'</th><th>%</th></tr>'+Object.keys(by).sort(function(a,b2){return (by[b2].ok+by[b2].no)-(by[a].ok+by[a].no)}).map(function(k){var b=by[k],n=b.ok+b.no;return '<tr><td>'+esc(k)+'</td><td>'+n+'</td><td>'+b.ok+'</td><td>'+Math.round(b.ok*100/n)+'%</td></tr>'}).join("")+'</table>';
+  var cm=mbuckets(D,function(a,b){return D.ev.filter(function(x){return (x.k==="ok"||x.k==="no")&&x.t>=a&&x.t<b}).length});
+  var ar=cnt(D.arqP,function(x){return x.x||"oth"});
+  h+=sec(t("Atendimento","対応状況"),'<div class="sg">'+cd(t("Contatos por pessoa","担当者別の連絡"),Object.keys(by).length?tb:'<p class="st">—</p>')+cd(t("Contatos por mês","月別の連絡"),bars2(cm))+cd(t("Motivos de arquivamento","保管の理由"),hbars(ar,function(k){return k==="stop"?lab(ARQ,"stop"):lab(ARQ,k)||k}))+
+    cd(t("Reação ao valor da hora","時給への反応"),hbars(cnt(N,function(r){return r.rc||null}),nl(RC)))+'</div>');
+  /* vagas */
+  var vs=S.vag.filter(function(v){return !v.x}).sort(function(a,b){return String(b.cr||"").localeCompare(String(a.cr||""))});
+  var vt='<table class="stb"><tr><th>'+esc(t("Vaga","求人"))+'</th><th>'+esc(t("Situação","状況"))+'</th><th>'+esc(t("Dias","日数"))+'</th><th>'+esc(t("Publ.","掲載"))+'</th><th>'+esc(t("Dispens.","除外"))+'</th><th>'+esc(t("Combinam","合致"))+'</th></tr>'+vs.map(function(v){
+    var who={};(v.pub||[]).forEach(function(p){who[p.by]=(who[p.by]||0)+1});
+    return '<tr><td>'+esc(v.fn||"—")+'<div class="st">'+esc(Object.keys(who).map(function(k){return k+" "+who[k]}).join(", "))+'</div></td><td>'+esc(lab(VST,v.st||"r"))+'</td><td>'+Math.max(0,Math.round((D.now-(Date.parse(v.cr)||D.now))/864e5))+'</td><td>'+(v.pub||[]).length+'</td><td>'+(v.dx||[]).length+'</td><td>'+vmatch(v).length+'</td></tr>'}).join("")+'</table>';
+  h+=sec(t("Vagas","求人"),vs.length?'<div class="card" style="overflow-x:auto">'+vt+'</div>':'<p class="muted">'+esc(t("Nenhuma vaga cadastrada.","求人はまだありません。"))+'</p>');
+  h+='<p class="st" style="margin-top:12px">'+esc(t("Os contatos só são contados desde que o app passou a registrá-los. Candidatos importados entram no cadastro e no perfil, mas não no atendimento. Contratados completos dependem da ligação com o Tantou.","連絡の件数は、アプリで記録を始めた時点からの集計です。取り込んだ応募者は登録とプロフィールのみ集計され、採用の件数はTantou連携後に正確になります。"))+'</p>';
+  return h;
+}
+function sumText(){
+  var D=statsData(),N=D.newC,L=[];
+  var top=function(o,lb,n){return Object.keys(o).sort(function(a,b){return o[b]-o[a]}).slice(0,n||3).map(function(k){return lb(k)+" ("+o[k]+")"}).join(", ")};
+  L.push("📊 Resumo dos últimos "+D.M+" meses — Digital Recruitment Goro");
+  L.push("• Novos candidatos: "+N.length+" (período anterior: "+D.prevNew+")");
+  L.push("• Contatos feitos: "+D.calls+(D.rate==null?"":" · atenderam "+D.ok+" ("+D.rate+"%)"));
+  L.push("• Arquivados: "+D.arqP.length+" · Contratados: "+D.hired);
+  L.push("• Vagas abertas hoje: "+D.open.length+" · candidatos que combinam: "+D.matchOpen);
+  var g=cnt(N,function(r){return r.gn||"_"});L.push("• Gênero: "+top(g,function(k){return k==="_"?"não informado":GN[k][0]}));
+  L.push("• Nacionalidades: "+top(cnt(N,function(r){return r.nat||"_"}),function(k){return k==="_"?"não informado":NAT[k][0]}));
+  var cities={},cn={};N.forEach(function(r){var k=nlow((r.ct||"").trim());if(!k)return;cities[k]=(cities[k]||0)+1;cn[k]=cn[k]||r.ct.trim()});
+  L.push("• Cidades: "+top(cities,function(k){return cn[k]},5));
+  L.push("• Como soube: "+top(cnt(N,function(r){return r.src||"_"}),function(k){return k==="_"?"não informado":SRC[k][0]},4));
+  L.push("• Certificações: "+top(cnt(N,function(r){return (r.ce||[]).length?r.ce:null}),function(k){return CE[k][0]},4));
+  return L.join("\n");
+}
+document.addEventListener("change",function(e){if(e.target.id==="sp"){S.sp=+e.target.value;render()}});
+document.addEventListener("click",function(e){
+  var b=e.target.closest&&e.target.closest('[data-v="sumtxt"]');if(!b)return;
+  var d=document.createElement("div");d.className="dlg";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");
+  d.innerHTML='<div><b>'+esc(t("Resumo","要約"))+'</b><textarea class="fi" id="sm-t" rows="12" style="margin-top:8px"></textarea><div class="ftr"><button class="btn" data-sm="copy">'+esc(t("Copiar","コピー"))+'</button><button class="btn ghost" data-sm="x">'+esc(t("Fechar","閉じる"))+'</button></div></div>';
+  document.body.appendChild(d);var ta=d.querySelector("#sm-t");ta.value=sumText();
+  d.addEventListener("click",function(ev){var c=ev.target.closest("[data-sm]");if(!c){if(ev.target===d)d.remove();return}
+    if(c.dataset.sm==="x"){d.remove();return}
+    var ok=function(){toast(t("Copiado.","コピーしました。"))};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value).then(ok,function(){ta.select();try{document.execCommand("copy");ok()}catch(x){}});else{ta.select();try{document.execCommand("copy");ok()}catch(x){}}});
+});
 /* ---------- eventos ---------- */
 function qFind(id){return S.recs.filter(function(x){return x.id===id})[0]}
 function qRefresh(){if(S.view.k==="list"&&S.tab==="cand")refreshRes();else render()}
