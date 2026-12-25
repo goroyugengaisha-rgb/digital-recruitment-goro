@@ -473,8 +473,6 @@ function cfgView(){
    '<div><label class="fl" for="c-th">'+esc(t("Tema","テーマ"))+'</label><select class="fi" id="c-th"><option value="auto"'+(THEME==="auto"?" selected":"")+'>'+esc(t("Automático","自動"))+'</option><option value="light"'+(THEME==="light"?" selected":"")+'>'+esc(t("Claro","ライト"))+'</option><option value="dark"'+(THEME==="dark"?" selected":"")+'>'+esc(t("Escuro","ダーク"))+'</option></select></div></div>'+
    '<div class="row" style="margin-top:10px"><button class="btn sm" data-act="savecfg">'+esc(t("Salvar","保存"))+'</button></div></div>'+
    ctsView()+
-   '<div class="card" style="margin-top:10px"><b>'+esc(t("Origem dos candidatos","応募のきっかけ"))+'</b><p class="muted">'+esc(t("Define “Como soube de nós” só para quem ainda está sem essa informação. Quem já tem origem não muda.","「きっかけ」が未入力の人にだけ設定します。入力済みの人は変わりません。"))+'</p>'+
-   '<div class="row"><select class="fi" id="c-src" style="max-width:240px"><option value="">'+esc(t("Escolha a origem","選択"))+'</option>'+Object.keys(SRC).filter(function(k){return k!=="r"}).map(function(k){return '<option value="'+k+'">'+esc(lab(SRC,k))+'</option>'}).join("")+'</select><button class="btn sm" data-act="srcfill">'+esc(t("Preencher os sem origem","未入力に設定"))+' ('+S.recs.filter(function(x){return !x.mg&&!x.src}).length+')</button></div></div>'+
    '<div class="card" style="margin-top:10px"><b>'+esc(t("Dados","データ"))+'</b><p class="muted">'+esc(n+t(" registros no total.","件登録"))+'</p>'+
    '</div>'+
    '<div class="card" style="margin-top:10px"><b>'+esc(t("Retenção","保存期間"))+'</b><p class="muted">'+esc(t("Quem não foi contratado fica 1 ano com todos os dados; depois nome e telefone são apagados e fica uma linha anônima por até 3 anos. Contratados não entram nessa regra.","不採用の方は1年間保存。その後、氏名と電話番号を削除し、匿名データのみ最大3年保存します。採用者は対象外です。"))+'</p>'+
@@ -959,13 +957,6 @@ document.addEventListener("click",function(e){
     if(k.length<16||!w){toast(t("Preencha a chave e o seu nome.","キーと名前を入力してください。"));return}
     CFG={url:u,tok:k,who:w};LS.s("dr-url",u);LS.s("dr-tok",k);LS.s("dr-who",w);S.loaded=false;render();load().then(function(){if(S.err&&/auth|bloq/.test(S.err)){LS.r("dr-tok");CFG.tok="";toast(t("Chave incorreta.","キーが違います。"))}render()});return}
   if(a==="savecfg"){CFG.who=$("c-who").value.trim()||CFG.who;LS.s("dr-who",CFG.who);PALID=$("c-pal").value;LS.s("dr-pal",PALID);THEME=$("c-th").value;LS.s("dr-theme",THEME);applyTheme();toast(t("Salvo neste aparelho.","保存しました。"));render();return}
-  if(a==="srcfill"){
-    var v=$("c-src").value;if(!v){toast(t("Escolha a origem.","きっかけを選んでください。"));return}
-    var tg=S.recs.filter(function(x){return !x.mg&&!x.src});
-    if(!tg.length){toast(t("Todos já têm origem informada.","すべて入力済みです。"));return}
-    if(!confirm(t("Definir “","「")+lab(SRC,v)+t("” como origem de ","」を設定: ")+tg.length+t(" candidatos sem origem? Quem já tem origem não muda.","名(未入力の人のみ)。入力済みの人は変わりません。")))return;
-    var ks={};tg.forEach(function(x){x.src=v;x.u=Date.now();x.ub=CFG.who;ks[x.sk]=1});
-    queue(function(){var p=Promise.resolve();Object.keys(ks).forEach(function(k){p=p.then(function(){return saveKey(k)})});return p}).then(function(){toast(t("Atualizados: ","更新: ")+tg.length);render()});render();return}
   if(a==="logout"){if(confirm(t("Desconectar este aparelho? Os dados continuam na planilha.","この端末の接続を解除しますか?データはシートに残ります。"))){["dr-url","dr-tok","dr-who"].forEach(LS.r);CFG={url:"",tok:"",who:""};S.recs=[];S.loaded=false;render()}return}
   if(a==="retgo"){retApply();return}
   r=cur();if(!r)return;
