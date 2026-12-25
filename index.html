@@ -456,8 +456,8 @@ function retApply(){
 /* ---------- telas ---------- */
 function setupView(){
   return '<header class="top"><div class="logo">DR</div><h1>Digital Recruitment Goro</h1></header><div class="card" style="max-width:520px"><b>'+esc(t("Conectar este aparelho","この端末を接続"))+'</b><p class="muted">'+esc(t("Digite uma vez. Fica salvo só neste aparelho.","一度だけ入力。この端末にのみ保存されます。"))+'</p>'+
-   '<label class="fl" for="s-url">'+esc(t("Endereço do script","スクリプトのURL"))+'</label><input class="fi" id="s-url" value="'+esc(CFG.url)+'" autocomplete="off">'+
-   '<label class="fl" for="s-tok">'+esc(t("Chave da equipe","チームキー"))+'</label><input class="fi" id="s-tok" type="password" value="'+esc(CFG.tok)+'" autocomplete="off">'+
+   '<label class="fl" for="s-url">'+esc(t("Endereço do script","スクリプトのURL"))+'</label><input class="fi" id="s-url" name="dru" value="'+esc(CFG.url)+'" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">'+
+   '<label class="fl" for="s-tok">'+esc(t("Chave da equipe","チームキー"))+'</label><input class="fi" id="s-tok" type="text" name="drk" style="-webkit-text-security:disc" value="'+esc(CFG.tok)+'" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">'+
    '<label class="fl" for="s-who">'+esc(t("Seu nome (aparece nos registros)","あなたの名前"))+'</label><input class="fi" id="s-who" value="'+esc(CFG.who)+'" autocomplete="off">'+
    '<div class="ftr"><button class="btn plus" data-act="saveconn">'+esc(t("Conectar","接続"))+'</button></div></div>';
 }
