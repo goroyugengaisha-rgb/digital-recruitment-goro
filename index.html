@@ -306,7 +306,7 @@ function fichaView(r){
    '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="ivsave">'+esc(t("Marcar entrevista","面接を登録"))+'</button>'+(r.st==="i"?'<button class="btn ghost sm" data-act="ivcancel">'+esc(t("Cancelar entrevista","面接を取消"))+'</button>':"")+'</div></div>';
   var lg=S.plog.filter(function(x){return x.id===r.id}).slice(-5).reverse();
   if(lg.length)h+='<div class="card" style="margin-top:10px"><b>'+esc(t("Quem consultou o telefone","電話番号を見た人"))+'</b><div class="st">'+lg.map(function(x){return esc(x.by+" · "+new Date(x.t+9*36e5).toISOString().slice(0,16).replace("T"," "))}).join("<br>")+'</div></div>';
-  h+='<div class="row" style="margin-top:12px"><button class="btn ghost sm" data-act="doc">'+esc(t("Baixar ficha (Word, A4)","ファイル(Word・A4)"))+'</button><button class="btn ghost sm" data-act="print">'+esc(t("Imprimir ficha","印刷"))+'</button></div>';
+  h+='<div class="row" style="margin-top:12px"><button class="btn ghost sm" data-act="doc">'+esc(t("Baixar ficha (Word, A4)","ファイル(Word・A4)"))+'</button><button class="btn ghost sm" data-act="print">'+esc(t("Imprimir ficha","印刷"))+'</button><button class="btn ghost sm" data-act="del" style="margin-left:auto;color:#c0392b">'+esc(t("Excluir candidato","削除"))+'</button></div>';
   return h;
 }
 
@@ -540,6 +540,14 @@ document.addEventListener("click",function(e){
   if(a==="ivsave"){var d=$("iv-d").value;if(!d){toast(t("Escolha a data da entrevista.","面接日を選んでください。"));return}
     r.iv={d:d,t:$("iv-t").value,f:$("iv-f").value.trim()};r.st="i";saveCur(r);return}
   if(a==="ivcancel"){delete r.iv;r.st="c";saveCur(r);return}
+  if(a==="del"){
+    if(!confirm(t("Excluir “","削除しますか:「")+(r.nm||"")+t("” de vez? Isso não pode ser desfeito. Para quem foi só descartado, prefira mudar a situação.","」。元に戻せません。")))return;
+    var sk=r.sk,id=r.id;
+    S.recs=S.recs.filter(function(x){return x.id!==id});
+    var ks={};ks[sk]=1;
+    S.recs.forEach(function(x){if(x.sp===id){delete x.sp;x.u=Date.now();x.ub=CFG.who;ks[x.sk]=1}});
+    S.view={k:"list"};render();
+    queue(function(){var p=Promise.resolve();Object.keys(ks).forEach(function(k){p=p.then(function(){return saveKey(k)})});return p}).then(render);return}
   if(a==="doc"){downloadDoc(r);return}
   if(a==="print"){printDoc(r);return}
 });
