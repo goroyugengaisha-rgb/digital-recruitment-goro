@@ -818,7 +818,7 @@ function cnt(A,fn){var o={};A.forEach(function(r){var k=fn(r);if(k==null)return;
 function hbars(o,lbl,max,total,order){
   var ks=Object.keys(o).sort(function(a,b){return order?order.indexOf(a)-order.indexOf(b):o[b]-o[a]});if(max)ks=ks.slice(0,max);
   if(!ks.length)return '<p class="st">—</p>';
-  var top=o[ks[0]]||1,tot=total||ks.reduce(function(s,k){return s+o[k]},0)||1;
+  var top=Math.max.apply(null,ks.map(function(k){return o[k]}).concat([1])),tot=total||ks.reduce(function(s,k){return s+o[k]},0)||1;
   return ks.map(function(k){return '<div class="br"><span title="'+esc(lbl(k))+'">'+esc(lbl(k))+'</span><div><i style="width:'+Math.max(2,Math.round(o[k]*100/top))+'%"></i></div><b>'+o[k]+' <small style="font-weight:400;color:var(--muted)">'+Math.round(o[k]*100/tot)+'%</small></b></div>'}).join("");
 }
 function mbuckets(D,pick){
