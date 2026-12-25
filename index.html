@@ -138,7 +138,7 @@ var lab=function(T,k){return T[k]?T[k][JA?1:0]:""};
 function opts(T,sel,blank){return (blank!==undefined?'<option value="">'+esc(blank)+'</option>':'')+Object.keys(T).map(function(k){return '<option value="'+k+'"'+(sel===k?' selected':'')+'>'+esc(lab(T,k))+'</option>'}).join("")}
 
 /* ---------- estado ---------- */
-var S={recs:[],ver:{},plog:[],tab:"cand",view:{k:"list"},f:{q:"",age:"",nat:"",ce:"",car:"",apt:"",sh:""},qp:null,vag:[],cts:[],vv:{k:"list"},vsh:"a",rev:{},sync:"",loaded:false,err:""};
+var S={recs:[],ver:{},plog:[],tab:"cand",view:{k:"list"},f:{q:"",age:"",nat:"",ce:"",car:"",apt:"",sh:""},qp:null,vag:[],cts:[],vv:{k:"list"},vsh:"a",vf:{age:"",ct:""},rev:{},sync:"",loaded:false,err:""};
 var Q=Promise.resolve();
 var norm=function(s){return String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().split(" ").sort().join(" ")};
 var digits=function(s){return String(s||"").replace(/\D/g,"")};
@@ -629,11 +629,26 @@ function vagDet(v){
    '<div class="cbtn"><button class="btn sm" data-v="ad" data-id="'+v.id+'">📢 '+esc(t("Gerar anúncio","広告文を作る"))+'</button>'+sts.map(function(x){return '<button class="btn ghost sm" data-v="st" data-id="'+v.id+'" data-to="'+x[0]+'">'+esc(x[1])+'</button>'}).join("")+'</div></div>'+
    '<div class="card" style="margin-top:10px"><dl class="kv">'+kvs+'</dl></div>'+
    (pub.length?'<div class="card" style="margin-top:10px"><b>'+esc(t("Publicações","掲載履歴"))+'</b><div class="st">'+pub.map(function(p){return esc(fdate(dstr(p.t))+" · "+p.by)}).join("<br>")+'</div></div>':"")+
-   '<div class="card" style="margin-top:10px"><b>'+esc(t("Candidatos que combinam","条件に合う応募者"))+' ('+L.length+')</b><p class="st">'+esc(t("Considera gênero, idade máxima e certificações exigidas. Não inclui arquivados nem contratados.","性別・年齢上限・必要資格で判定。保管・採用済みは除く。"))+'</p></div>'+
-   '<div class="row" style="margin:8px 0">'+(L.length?'<button class="btn ghost sm" data-v="disall" data-id="'+v.id+'">'+esc(t("Dispensar todos desta vaga","全員この求人から外す"))+' ('+L.length+')</button>':"")+(dxl.length?'<button class="btn ghost sm" data-v="dxshow" data-id="'+v.id+'">'+esc((S.vdx?t("Ocultar dispensados","外した人を隠す"):t("Ver dispensados","外した人を見る"))+" ("+dxl.length+")")+'</button>':"")+'</div>'+
+   '<div class="card" style="margin-top:10px"><b>'+esc(t("Candidatos que combinam","条件に合う応募者"))+'</b><p class="st">'+esc(t("Considera gênero, idade máxima e certificações exigidas. Não inclui arquivados nem contratados.","性別・年齢上限・必要資格で判定。保管・採用済みは除く。"))+'</p>'+
+   '<div class="frm" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:6px"><div><label class="fl" for="vf-age">'+esc(t("Idade","年齢"))+'</label><select class="fi" id="vf-age"><option value="">'+esc(t("Todas","すべて"))+'</option>'+AGEB.map(function(b){return '<option value="'+b[0]+'"'+(S.vf.age===b[0]?" selected":"")+'>'+esc(t(b[1],b[2]))+'</option>'}).join("")+'</select></div>'+
+   '<div><label class="fl" for="vf-ct">'+esc(t("Cidade ou província","市・県"))+'</label><input class="fi" id="vf-ct" type="search" value="'+esc(S.vf.ct)+'" placeholder="'+esc(t("Digite uma cidade","市を入力"))+'" autocomplete="off"></div></div></div>'+
+   '<div id="vc">'+vcHTML(v)+'</div>'+   '<div class="row" style="margin-top:12px"><button class="btn ghost sm" data-v="del" data-id="'+v.id+'" style="margin-left:auto;color:#c0392b">'+esc(t("Excluir vaga","求人を削除"))+'</button></div>';
+}
+function vfilt(L){
+  var ab=S.vf.age?S.vf.age.split("-"):null,q=nlow(S.vf.ct);
+  return L.filter(function(r){
+    if(ab&&(!r.ag||r.ag<+ab[0]||r.ag>+ab[1]))return false;
+    if(q&&nlow((r.ct||"")+" "+(r.pv||"")).indexOf(q)<0)return false;
+    return true;
+  });
+}
+function vcHTML(v){
+  var all=vmatch(v),L=vfilt(all),ix=dupIndex(),on=!!(S.vf.age||S.vf.ct);
+  var dxl=(v.dx||[]).filter(function(d){return S.recs.some(function(r){return r.id===d.id})});
+  return '<p class="st" style="margin:8px 2px 0">'+esc(on?L.length+t(" de "," / ")+all.length+t(" candidatos (filtrados)"," 名(絞り込み中)"):all.length+t(" candidatos"," 名"))+'</p>'+
+   '<div class="row" style="margin:8px 0">'+(L.length?'<button class="btn ghost sm" data-v="disall" data-id="'+v.id+'">'+esc(on?t("Dispensar os filtrados","絞り込んだ人を外す"):t("Dispensar todos desta vaga","全員この求人から外す"))+' ('+L.length+')</button>':"")+(dxl.length?'<button class="btn ghost sm" data-v="dxshow" data-id="'+v.id+'">'+esc((S.vdx?t("Ocultar dispensados","外した人を隠す"):t("Ver dispensados","外した人を見る"))+" ("+dxl.length+")")+'</button>':"")+'</div>'+
    (S.vdx&&dxl.length?'<div class="card">'+dxl.map(function(d){var r=S.recs.filter(function(x){return x.id===d.id})[0];return '<div class="row" style="margin:6px 0"><div style="flex:1"><b>'+esc(r?r.nm:"—")+'</b><div class="st">'+esc(fdate(dstr(d.t))+" · "+d.by+(d.n?" · "+d.n:""))+'</div></div><button class="btn ghost sm" data-v="dxrest" data-id="'+v.id+'" data-c="'+d.id+'">'+esc(t("Restaurar","戻す"))+'</button></div>'}).join("")+'</div>':"")+
-   (L.length?'<div class="gcols" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">'+L.slice(0,60).map(function(r){return '<div class="gcol">'+cardHTML(r,ix)+'<div class="cbtn" style="margin:-2px 0 10px"><button class="btn ghost sm" data-v="dis" data-id="'+v.id+'" data-c="'+r.id+'">'+esc(t("Dispensar desta vaga","この求人から外す"))+'</button></div></div>'}).join("")+'</div>':"")+
-   '<div class="row" style="margin-top:12px"><button class="btn ghost sm" data-v="del" data-id="'+v.id+'" style="margin-left:auto;color:#c0392b">'+esc(t("Excluir vaga","求人を削除"))+'</button></div>';
+   (L.length?'<div class="gcols" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">'+L.slice(0,60).map(function(r){return '<div class="gcol">'+cardHTML(r,ix)+'<div class="cbtn" style="margin:-2px 0 10px"><button class="btn ghost sm" data-v="dis" data-id="'+v.id+'" data-c="'+r.id+'">'+esc(t("Dispensar desta vaga","この求人から外す"))+'</button></div></div>'}).join("")+'</div>':"");
 }
 function vagForm(v){
   var nw=!v.id;v=v||{};
@@ -734,13 +749,13 @@ document.addEventListener("click",function(e){
   if(e.target.closest(".qp")&&a==="open")return;
   if(a==="new"){S.vv={k:"form"};render();window.scrollTo(0,0);return}
   if(a==="list"){S.vv={k:"list"};render();return}
-  if(a==="open"){S.vv={k:"det",id:D.id};render();window.scrollTo(0,0);return}
+  if(a==="open"){S.vf={age:"",ct:""};S.vdx=false;S.vv={k:"det",id:D.id};render();window.scrollTo(0,0);return}
   if(a==="edit"){S.vv={k:"form",id:D.id};render();window.scrollTo(0,0);return}
   if(a==="cancel"){S.vv=D.id?{k:"det",id:D.id}:{k:"list"};render();return}
   v=S.vag.filter(function(x){return x.id===D.id})[0];
   if(a==="ad"&&v){adDlg(v);return}
   if(a==="dis"&&v){disDlg(v,[D.c]);return}
-  if(a==="disall"&&v){var ids=vmatch(v).map(function(r){return r.id});if(ids.length)disDlg(v,ids);return}
+  if(a==="disall"&&v){var ids=vfilt(vmatch(v)).map(function(r){return r.id});if(ids.length)disDlg(v,ids);return}
   if(a==="dxshow"){S.vdx=!S.vdx;render();return}
   if(a==="dxrest"&&v){
     v.dx=(v.dx||[]).filter(function(d){return d.id!==D.c});v.u=Date.now();v.ub=CFG.who;
@@ -766,6 +781,9 @@ document.addEventListener("submit",function(e){
   if(!v.fn){toast(t("Falta a função.","職種を入力してください。"));$("v-fn").focus();return}
   saveV(v);S.vv={k:"det",id:v.id};render();window.scrollTo(0,0);
 });
+
+document.addEventListener("input",function(e){if(e.target.id==="vf-ct"){S.vf.ct=e.target.value;var v=vcur(),w=$("vc");if(v&&w)w.innerHTML=vcHTML(v)}});
+document.addEventListener("change",function(e){if(e.target.id==="vf-age"){S.vf.age=e.target.value;var v=vcur(),w=$("vc");if(v&&w)w.innerHTML=vcHTML(v)}});
 /* ---------- eventos ---------- */
 function qFind(id){return S.recs.filter(function(x){return x.id===id})[0]}
 function qRefresh(){if(S.view.k==="list"&&S.tab==="cand")refreshRes();else render()}
