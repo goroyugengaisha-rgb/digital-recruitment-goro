@@ -535,7 +535,7 @@ var VSTC={r:"mut",o:"ok",p:"warn",f:"mut"};
 var EXPT={n:["Sem experiência OK","未経験OK"],o:["Com ou sem experiência","経験不問"],s:["Exige experiência","経験者"]};
 var MOR={y:["Apartamento disponível","寮あり"],c:["Moradia sob consulta","寮は相談"],n:["Sem moradia","寮なし"]};
 var TRP={p:["Transporte próprio","自家用車通勤"],o:["Transporte da empresa","送迎あり"]};
-var BEN={fr:["Folgas remuneradas","有給の休み"],yk:["Yukyu","有給休暇"],sh:["Shakai hoken (desde o início)","社会保険(入社時から)"],ko:["Koyo hoken","雇用保険"],ro:["Rosai","労災"],he:["Adicional de 25% nas horas extras","残業25%増"],au:["Aumento salarial","昇給あり"],un:["Uniforme e EPIs fornecidos","制服・保護具支給"],cb:["Combustível pago","ガソリン代支給"],mg:["Mudança gratuita (após 6 meses)","引っ越し無料(6か月後)"]};
+var BEN={fr:["Folgas remuneradas","有給の休み"],yk:["Yukyu","有給休暇"],sh:["Shakai hoken (desde o início)","社会保険(入社時から)"],ko:["Koyo hoken","雇用保険"],ro:["Rosai","労災"],he:["Adicional de 25% nas horas extras","残業25%増"],au:["Aumento salarial","昇給あり"],un:["Uniforme e EPIs fornecidos","制服・保護具支給"],cb:["Combustível pago","ガソリン代支給"]};
 function money(n){return "¥"+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,".")}
 function ctsOf(v){var ids=v.cs||(v.cc?[v.cc]:[]);return S.cts.filter(function(c){return !c.x&&ids.indexOf(c.id)>=0})}
 function ctOf(v){return ctsOf(v)[0]||null}
@@ -544,6 +544,7 @@ function vprice(v){
   if(a&&b&&a!==b)return money(Math.min(a,b))+" a "+money(Math.max(a,b))+" por hora";
   return money(a||b)+" por hora"+(v.si?", salário inicial":"");
 }
+function njv(v){var n=v.nj;if(n===true)return 0;if(n===false||n===""||n==null||isNaN(+n))return null;return +n}
 function vmiss(v){
   var m=[];if(!v.fn)m.push(t("função","職種"));if(!v.ci)m.push(t("cidade","市"));if(!v.v1&&!v.v2)m.push(t("valor","時給"));
   if(!v.hr)m.push(t("horário","勤務時間"));if(!v.al)m.push(t("almoço","昼休み"));if(!ctsOf(v).length)m.push(t("contato","連絡先"));
@@ -561,7 +562,7 @@ function vmatch(v){
 }
 var TF=[["fn","Função","職種"],["lc","Local (cidade, província)","勤務地(市・県)"],["ad","Endereço do local de trabalho","勤務先住所"],["ini","Início","開始時期"],["tk","Tarefas","作業"],["hr","Horário / turnos","勤務時間・シフト"],["al","Almoço","昼休み"],["zg","Zangyo","残業"],["sb","Sábados","土曜"]];
 var CEEN={fk:"Forklift",kr:"Crane",ch:"Medium truck license",og:"Large truck license",sd:"Welding",ot:"Other"};
-var BENL={fr:["Folgas remuneradas","有給の休日","Paid days off"],yk:["Yukyu","有給休暇","Paid leave (yukyu)"],sh:["Shakai hoken (desde o início)","社会保険(入社時から)","Social insurance from day one"],ko:["Koyo hoken","雇用保険","Employment insurance"],ro:["Rosai","労災保険","Workers' accident insurance"],he:["Adicional de 25% nas horas extras","残業手当25%増","25% overtime premium"],au:["Aumento salarial","昇給あり","Pay raises"],un:["Uniforme e EPIs fornecidos","制服・保護具支給","Uniform and safety gear provided"],cb:["Combustível pago","ガソリン代支給","Fuel allowance"],mg:["Mudança gratuita (se ficar 6 meses)","引っ越し無料(6か月勤務後)","Free relocation (after 6 months)"]};
+var BENL={fr:["Folgas remuneradas","有給の休日","Paid days off"],yk:["Yukyu","有給休暇","Paid leave (yukyu)"],sh:["Shakai hoken (desde o início)","社会保険(入社時から)","Social insurance from day one"],ko:["Koyo hoken","雇用保険","Employment insurance"],ro:["Rosai","労災保険","Workers' accident insurance"],he:["Adicional de 25% nas horas extras","残業手当25%増","25% overtime premium"],au:["Aumento salarial","昇給あり","Pay raises"],un:["Uniforme e EPIs fornecidos","制服・保護具支給","Uniform and safety gear provided"],cb:["Combustível pago","ガソリン代支給","Fuel allowance"]};
 var EXPL={n:["Sem experiência OK","未経験歓迎","No experience needed"],o:["Com ou sem experiência","経験不問","Experience not required"],s:["Exige experiência","経験者募集","Experience required"]};
 var MORL={y:["Apartamento disponível","社宅あり","Company apartment available"],c:["Moradia sob consulta","社宅は相談に応じます","Housing available on request"],n:["Sem moradia","社宅なし","No housing"]};
 var TRPL={p:["Transporte próprio","マイカー通勤","Commute by own vehicle"],o:["Transporte da empresa","送迎あり","Company transport provided"]};
@@ -587,7 +588,7 @@ function adText(v,lang){
   if(v.am)who.push(X===0?"idade até "+v.am+" anos":X===1?"年齢"+v.am+"歳まで":"up to age "+v.am);
   if(who.length)L.push("👷 "+who.join(" · "));
   var ini=pick("ini");if(ini)L.push("🗓 "+["Início: ","開始: ","Start: "][X]+ini);
-  if(v.nj)L.push("🗣 "+["Não precisa falar nihongo (0% OK)","日本語不要(0%OK)","No Japanese required (0% OK)"][X]);
+  if(njv(v)!==null)L.push("🗣 "+(njv(v)===0?["Não precisa falar nihongo (0% OK)","日本語不要(0%OK)","No Japanese required (0% OK)"][X]:["Nihongo: "+njv(v)+"%","日本語レベル:"+njv(v)+"%","Japanese level: "+njv(v)+"%"][X]));
   if(v.ex)L.push("🔰 "+EXPL[v.ex][X]);
   if((v.rq||[]).length)L.push("📜 "+["Exige: ","必要資格: ","Required: "][X]+v.rq.map(function(k){return X===2?CEEN[k]:CE[k][X]}).join(X===1?"、":", "));
   var tk=pick("tk");if(tk)L.push("🛠 "+["Tarefas: ","作業: ","Tasks: "][X]+tk);
@@ -636,10 +637,10 @@ function vagDet(v){
   var c=ctOf(v),m=vmiss(v),st=v.st||"r",L=vmatch(v),ix=dupIndex(),dxl=(v.dx||[]).filter(function(d){return S.recs.some(function(r){return r.id===d.id})});
   var kvs=kv(t("Cliente (interno)","取引先(社内)"),esc(v.cl))+kv(t("Local","勤務地"),esc([v.ci,v.pv].filter(Boolean).join(", ")))+kv(t("Endereço","住所"),esc(v.ad))+kv(t("Valor","時給"),esc(vprice(v)))+
    kv(t("Vagas","人数"),esc(v.n))+kv(t("Início","開始"),esc(v.ini))+
-   kv(t("Procuramos","募集条件"),esc([v.gn==="m"?t("Homens","男性"):v.gn==="f"?t("Mulheres","女性"):"",v.am?t("até ","〜")+v.am+t(" anos","歳"):"",v.nj?t("Nihongo 0% OK","日本語0%OK"):"",v.ex?lab(EXPT,v.ex):""].filter(Boolean).join(" · ")))+
+   kv(t("Procuramos","募集条件"),esc([v.gn==="m"?t("Homens","男性"):v.gn==="f"?t("Mulheres","女性"):"",v.am?t("até ","〜")+v.am+t(" anos","歳"):"",njv(v)!==null?(njv(v)===0?t("Nihongo 0% OK","日本語0%OK"):t("Nihongo "+njv(v)+"%","日本語"+njv(v)+"%")):"",v.ex?lab(EXPT,v.ex):""].filter(Boolean).join(" · ")))+
    kv(t("Certificações exigidas","必要資格"),(v.rq||[]).map(function(k){return esc(lab(CE,k))}).join(", "))+kv(t("Tarefas","作業"),esc(v.tk))+
    kv(t("Horário","勤務時間"),esc(v.hr))+kv(t("Almoço","昼休み"),esc(v.al))+kv(t("Zangyo","残業"),esc(v.zg))+kv(t("Sábados","土曜"),esc(v.sb))+
-   kv(t("Benefícios","待遇"),(v.bn||[]).map(function(k){return esc(lab(BEN,k))}).join(", "))+kv(t("Moradia","住居"),esc(lab(MOR,v.mv)))+kv(t("Transporte","通勤"),esc(lab(TRP,v.tr)))+
+   kv(t("Benefícios","待遇"),(v.bn||[]).filter(function(k){return BEN[k]}).map(function(k){return esc(lab(BEN,k))}).join(", "))+kv(t("Moradia","住居"),esc(lab(MOR,v.mv)))+kv(t("Transporte","通勤"),esc(lab(TRP,v.tr)))+
    kv(t("Contatos no anúncio","連絡先"),ctsOf(v).map(function(k){return esc(k.nm+" · "+k.ph)}).join("<br>"))+kv(t("Observações internas","社内メモ"),esc(v.ob).replace(/\n/g,"<br>"))+
    kv(t("Cadastrada","登録"),esc(fdate(v.cr)+(v.by?" · "+v.by:"")));
   var sts=[["o",t("Abrir vaga","募集開始")],["p",t("Pausar","一時停止")],["f",t("Fechar","終了")]].filter(function(x){return x[0]!==st});
@@ -692,7 +693,7 @@ function vagForm(v){
    '<div class="sec">'+esc(t("Quem procuramos","募集条件"))+'</div>'+
    f("gn",t("Gênero","性別"),'<select class="fi" id="v-gn"><option value="">'+esc(t("Qualquer","不問"))+'</option><option value="m"'+(v.gn==="m"?" selected":"")+'>'+esc(t("Homens","男性"))+'</option><option value="f"'+(v.gn==="f"?" selected":"")+'>'+esc(t("Mulheres","女性"))+'</option></select>')+
    f("am",t("Idade até","年齢上限"),i("am",v.am,"number",'min="18" max="80"'))+
-   f("nj",t("Japonês","日本語"),'<label style="display:flex;gap:6px;align-items:center;height:38px"><input type="checkbox" id="v-nj"'+(v.nj?" checked":"")+'> '+esc(t("Nihongo 0% OK","日本語0%OK"))+'</label>')+
+   f("nj",t("Nihongo (%) – opcional","日本語レベル(%)・任意"),'<input class="fi" id="v-nj" type="number" min="0" max="100" step="5" list="njl" placeholder="'+esc(t("vazio = não informar","空欄=記載なし"))+'" value="'+(njv(v)===null?"":njv(v))+'"><datalist id="njl">'+[0,30,40,50,70,100].map(function(n){return '<option value="'+n+'">'}).join("")+'</datalist>')+
    f("ex",t("Experiência","経験"),s("ex",EXPT,v.ex))+f("rq",t("Certificações exigidas","必要資格"),chk("rq",CE,v.rq),"full")+f("tk",t("Tarefas (separe por vírgula)","作業(カンマ区切り)"),i("tk",v.tk),"full")+
    '<div class="sec">'+esc(t("Horário","勤務時間"))+'</div>'+
    f("hr",t("Horário / turnos","勤務時間・シフト"),i("hr",v.hr,"text",'placeholder="'+esc(t("Ex.: 9:00 às 18:00","例:9:00〜18:00"))+'"'),"full")+f("al",t("Almoço","昼休み"),i("al",v.al,"text",'placeholder="1h"'))+f("zg",t("Zangyo","残業"),i("zg",v.zg))+f("sb",t("Sábados","土曜"),i("sb",v.sb))+
@@ -759,7 +760,7 @@ function disDlg(v,ids){
 function readVag(v){
   var q=function(id){var e=$("v-"+id);return e?e.value.trim():""},g=function(n){return [].map.call(document.querySelectorAll('input[data-g="'+n+'"]:checked'),function(e){return e.value})};
   Object.assign(v,{fn:q("fn"),cl:q("cl"),n:q("n")?+q("n"):"",ini:q("ini"),st:q("st")||"r",ci:q("ci"),pv:q("pv"),ad:q("ad"),v1:q("v1")?+q("v1"):"",v2:q("v2")?+q("v2"):"",si:$("v-si").checked,
-    gn:q("gn"),am:q("am")?+q("am"):"",nj:$("v-nj").checked,ex:q("ex"),rq:g("rq"),tk:q("tk"),hr:q("hr"),al:q("al"),zg:q("zg"),sb:q("sb"),bn:g("bn"),mv:q("mv"),tr:q("tr"),cs:g("cs"),ob:q("ob")});delete v.cc;
+    gn:q("gn"),am:q("am")?+q("am"):"",nj:$("v-nj").value===""?"":Math.max(0,Math.min(100,+$("v-nj").value)),ex:q("ex"),rq:g("rq"),tk:q("tk"),hr:q("hr"),al:q("al"),zg:q("zg"),sb:q("sb"),bn:g("bn"),mv:q("mv"),tr:q("tr"),cs:g("cs"),ob:q("ob")});delete v.cc;
   v.ja={};v.en={};TF.forEach(function(x){var j=q("j-"+x[0]),e2=q("e-"+x[0]);if(j)v.ja[x[0]]=j;if(e2)v.en[x[0]]=e2});
   return v;
 }
