@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#3a56b4">
+<meta name="theme-color" content="#3a56b4"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="DR Goro"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Digital Recruitment Goro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -475,6 +475,18 @@ function setupView(){
    '<label class="fl" for="s-who">'+esc(t("Seu nome (aparece nos registros)","あなたの名前"))+'</label><input class="fi" id="s-who" value="'+esc(CFG.who)+'" autocomplete="off">'+
    '<div class="ftr"><button class="btn plus" data-act="saveconn">'+esc(t("Conectar","接続"))+'</button></div></div>';
 }
+var INST=null;
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();INST=e;try{if(S.tab==="cfg")render()}catch(x){}});
+window.addEventListener("appinstalled",function(){INST=null;try{render()}catch(x){}});
+function isStandalone(){return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true}
+function instCard(){
+  var ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),b;
+  if(isStandalone())b='<p class="muted">✅ '+esc(t("Já está instalado neste aparelho.","この端末にインストール済みです。"))+'</p>';
+  else if(INST)b='<p class="muted">'+esc(t("Instale para abrir com um toque, em tela cheia, com o ícone do DR.","ワンタップで全画面で開けます。"))+'</p><button class="btn sm" data-act="install">📲 '+esc(t("Instalar o app","アプリをインストール"))+'</button>';
+  else if(ios)b='<p class="muted">'+esc(t("No iPhone/iPad (Safari): toque em Compartilhar (□↑) › “Adicionar à Tela de Início”.","iPhone/iPad(Safari):共有(□↑)›「ホーム画面に追加」。"))+'</p>';
+  else b='<p class="muted">'+esc(t("Android (Chrome): menu ⋮ › “Instalar app” ou “Adicionar à tela inicial”. No computador (Chrome/Edge): ícone de instalar na barra de endereço.","Android(Chrome):メニュー⋮›「アプリをインストール」。PC(Chrome/Edge):アドレスバーのインストールアイコン。"))+'</p>';
+  return '<div class="card" style="margin-top:10px"><b>'+esc(t("Instalar no aparelho","端末にインストール"))+'</b>'+b+'</div>';
+}
 function cfgView(){
   var p=retPlan(),n=S.recs.filter(function(r){return !r.mg}).length;
   return '<div class="card"><b>'+esc(t("Ajustes","設定"))+'</b>'+
@@ -487,6 +499,7 @@ function cfgView(){
    '</div>'+
    '<div class="card" style="margin-top:10px"><b>'+esc(t("Retenção","保存期間"))+'</b><p class="muted">'+esc(t("Quem não foi contratado fica 1 ano com todos os dados; depois nome e telefone são apagados e fica uma linha anônima por até 3 anos. Contratados não entram nessa regra.","不採用の方は1年間保存。その後、氏名と電話番号を削除し、匿名データのみ最大3年保存します。採用者は対象外です。"))+'</p>'+
    '<p>'+esc(t("Agora: ","現在: ")+p.an.length+t(" para anonimizar, ","件を匿名化、")+p.del.length+t(" anônimos para remover.","件の匿名データを削除"))+'</p><button class="btn ghost sm" data-act="retgo">'+esc(t("Aplicar retenção","適用"))+'</button></div>'+
+   instCard()+
    '<div class="card" style="margin-top:10px"><b>'+esc(t("Conexão","接続"))+'</b><p class="muted">'+esc(t("Endereço e chave ficam só neste aparelho.","URLとキーはこの端末にのみ保存されます。"))+'</p><button class="btn bad sm" data-act="logout">'+esc(t("Desconectar este aparelho","この端末の接続を解除"))+'</button></div>';
 }
 function placeholder(txt){return '<div class="card"><b>'+esc(txt)+'</b><p class="muted">'+esc(t("Esta parte chega nas próximas etapas.","この機能は次の段階で追加されます。"))+'</p></div>'}
@@ -956,6 +969,7 @@ document.addEventListener("click",function(e){
     mergeInto(r,o);r.u=o.u=Date.now();r.ub=o.ub=CFG.who;var ks={};ks[r.sk]=1;ks[o.sk]=1;
     queue(function(){var p=Promise.resolve();Object.keys(ks).forEach(function(k){p=p.then(function(){return saveKey(k)})});return p}).then(render);return}
   var a=D.act;
+  if(a==="install"){if(INST){INST.prompt();INST.userChoice.then(function(){INST=null;render()})}return}
   if(a==="lang"){JA=!JA;LS.s("dr-lang",JA?"ja":"pt");render();return}
   if(a==="settings"){S.tab="cfg";render();return}
   if(a==="new"){S.tab="cand";S.view={k:"form"};render();window.scrollTo(0,0);return}
